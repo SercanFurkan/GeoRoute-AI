@@ -58,7 +58,7 @@ const localStyleUrl = "/basemap/style.json";
 const styleUrl = import.meta.env.VITE_MAP_STYLE_URL?.trim() || localStyleUrl;
 const pointSource = "georoute-planning-points";
 const routeSource = "georoute-planning-routes";
-const pointLayers = ["georoute-delivery", "georoute-depot"];
+const pointLayers = ["georoute-delivery", "georoute-unassigned", "georoute-depot"];
 const routeLayers = ["georoute-route-path", "georoute-schematic-path"];
 const emptyPoints: readonly MapPoint[] = [];
 const emptyRoutes: readonly MapRoute[] = [];
@@ -66,6 +66,11 @@ const coordinateFormat = new Intl.NumberFormat("tr-TR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+const cooperativeHints = {
+  "CooperativeGesturesHandler.WindowsHelpText": "Yakınlaştırmak için Ctrl + tekerlek kullanın",
+  "CooperativeGesturesHandler.MacHelpText": "Yakınlaştırmak için ⌘ + tekerlek kullanın",
+  "CooperativeGesturesHandler.MobileHelpText": "Haritayı kaydırmak için iki parmak kullanın",
+};
 const zoomFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
 
 type MapState = "loading" | "available" | "unavailable";
@@ -117,7 +122,6 @@ function routesGeoJson(routes: readonly MapRoute[], selected: string | null): Fe
 function addPlanningLayers(map: Map, container: HTMLElement) {
   const tokens = getComputedStyle(container);
   const ink = tokens.getPropertyValue("--color-ink").trim();
-  const action = tokens.getPropertyValue("--color-action").trim();
   const warning = tokens.getPropertyValue("--workspace-warning").trim() || "#744313";
   const base = tokens.getPropertyValue("--color-base").trim();
   const selected: ExpressionSpecification = ["boolean", ["get", "selected"], false];
@@ -165,19 +169,57 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
     },
   });
 
+  const isUnassigned: ExpressionSpecification = ["boolean", ["get", "unassigned"], false];
   map.addLayer({
     id: pointLayers[0],
     type: "circle",
     source: pointSource,
-    filter: ["==", ["get", "kind"], "delivery"],
+    filter: ["all", ["==", ["get", "kind"], "delivery"], ["!", isUnassigned]],
     layout: { "circle-sort-key": ["case", selected, 1, 0] },
     paint: {
-      "circle-color": ["case", ["boolean", ["get", "unassigned"], false], base, ["coalesce", ["get", "color"], action]],
-      "circle-radius": ["case", selected, 7, hovered, 7, 5],
-      "circle-stroke-color": ["case", ["boolean", ["get", "unassigned"], false], warning, base],
+      "circle-color": ["coalesce", ["get", "color"], ink],
+      "circle-radius": ["case", selected, 7, hovered, 7, 5.5],
+      "circle-stroke-color": base,
       "circle-stroke-width": 2,
     },
   });
+
+  const diamondSize = 36;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = diamondSize;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const half = diamondSize / 2;
+    const diamond = (radius: number, fill: string) => {
+      context.beginPath();
+      context.moveTo(half, half - radius);
+      context.lineTo(half + radius, half);
+      context.lineTo(half, half + radius);
+      context.lineTo(half - radius, half);
+      context.closePath();
+      context.fillStyle = fill;
+      context.fill();
+    };
+    diamond(half - 1, base);
+    diamond(half - 3, warning);
+    diamond(half - 7, base);
+    context.fillStyle = warning;
+    context.fillRect(half - 1.5, half - 6, 3, 8);
+    context.fillRect(half - 1.5, half + 4, 3, 3);
+    map.addImage("georoute-unassigned-diamond", context.getImageData(0, 0, diamondSize, diamondSize), { pixelRatio: 2 });
+    map.addLayer({
+      id: pointLayers[1],
+      type: "symbol",
+      source: pointSource,
+      filter: ["all", ["==", ["get", "kind"], "delivery"], isUnassigned],
+      layout: {
+        "icon-image": "georoute-unassigned-diamond",
+        "icon-size": ["case", selected, 1.3, 1],
+        "icon-overlap": "always",
+        "icon-ignore-placement": true,
+      },
+    });
+  }
 
   const pixelSize = 22;
   const pixels = new Uint8Array(pixelSize * pixelSize * 4);
@@ -191,7 +233,7 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
   }
   map.addImage("georoute-depot-square", { width: pixelSize, height: pixelSize, data: pixels }, { pixelRatio: 2 });
   map.addLayer({
-    id: pointLayers[1],
+    id: pointLayers[2],
     type: "symbol",
     source: pointSource,
     filter: ["==", ["get", "kind"], "depot"],
@@ -256,6 +298,7 @@ export function MapWorkspace({
   const routesData = useMemo(() => routesGeoJson(routes, selectedRoute), [routes, selectedRoute]);
 
   const refreshOverlays = useEffectEvent((map: Map) => {
+    map.getContainer().dataset.mapReady = "false";
     map.getSource<GeoJSONSource>(pointSource)?.setData(pointsData);
     map.getSource<GeoJSONSource>(routeSource)?.setData(routesData);
   });
@@ -273,7 +316,6 @@ export function MapWorkspace({
     const hit = getHit(map, event);
     if (hit?.type === "point") onSelectPoint?.(hit.item);
     else if (hit?.type === "route") onSelectRoute?.(hit.item.id);
-    else map.jumpTo({ center: event.lngLat });
   });
 
   useEffect(() => {
@@ -300,7 +342,8 @@ export function MapWorkspace({
         dragRotate: false,
         doubleClickZoom: false,
         pitchWithRotate: false,
-        scrollZoom: false,
+        cooperativeGestures: true,
+        locale: cooperativeHints,
         attributionControl: { compact: false },
       });
     } catch {
@@ -345,8 +388,17 @@ export function MapWorkspace({
       map.setStyle(offlineStyle, { diff: false });
     }
 
+    const setReady = (ready: boolean) => { container.dataset.mapReady = String(ready); };
+    setReady(false);
+    map.on("idle", () => setReady(true));
+    map.on("movestart", () => setReady(false));
+    map.on("sourcedataloading", () => setReady(false));
+
+    let styleReady = false;
     const styleDeadline = window.setTimeout(useOfflineStyle, 8_000);
     map.on("style.load", () => {
+      styleReady = true;
+      setReady(false);
       window.clearTimeout(styleDeadline);
       const metadata = map.getStyle().metadata;
       const date = metadata && typeof metadata === "object" && "georoute:dataDate" in metadata
@@ -362,8 +414,10 @@ export function MapWorkspace({
     });
     let disposed = false;
     map.on("error", (event) => {
-      const sourceId = "sourceId" in event ? event.sourceId : null;
+      const sourceId = "sourceId" in event && typeof event.sourceId === "string" ? event.sourceId : null;
       if (sourceId === pointSource || sourceId === routeSource) return;
+      // Only style loading and basemap source failures switch to the offline fallback.
+      if (styleReady && !sourceId) return;
       // Validation can emit an error while MapLibre is still installing the current style.
       queueMicrotask(() => {
         if (!disposed) useOfflineStyle();
@@ -416,16 +470,32 @@ export function MapWorkspace({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || mapState !== "available") return;
-    const markers = points.flatMap((point) => {
+    const badges = points.flatMap((point) => {
       if (point.order === undefined) return [];
       const element = document.createElement("span");
       element.className = "map-stop-order";
       element.style.backgroundColor = point.routeColor ?? "#0d574a";
       element.textContent = String(point.order);
       element.setAttribute("aria-hidden", "true");
-      return [new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(map)];
-    });
-    return () => markers.forEach((marker) => marker.remove());
+      const marker = new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(map);
+      return [{ element, marker, order: point.order, longitude: point.longitude, latitude: point.latitude }];
+    }).sort((left, right) => left.order - right.order);
+    // Numbers that would overlap a lower-numbered badge are hidden. The list keeps the full order.
+    const declutter = () => {
+      const shown: { x: number; y: number }[] = [];
+      for (const badge of badges) {
+        const { x, y } = map.project([badge.longitude, badge.latitude]);
+        const overlaps = shown.some((other) => Math.hypot(other.x - x, other.y - y) < 19);
+        badge.element.style.visibility = overlaps ? "hidden" : "";
+        if (!overlaps) shown.push({ x, y });
+      }
+    };
+    declutter();
+    map.on("move", declutter);
+    return () => {
+      map.off("move", declutter);
+      badges.forEach(({ marker }) => marker.remove());
+    };
   }, [mapState, points]);
 
   useEffect(() => {
@@ -482,9 +552,13 @@ export function MapWorkspace({
         <h2 id="map-title">Harita</h2>
         {points.length > 0 && (
           <ul className="planning-map-legend" aria-label="Harita işaretleri">
-            {points.some((point) => point.kind === "delivery") && <li data-marker="delivery">Teslimat</li>}
-            {points.some((point) => point.kind === "depot") && <li data-marker="depot">Depo</li>}
-            {points.some((point) => point.unassigned) && <li data-marker="unassigned">Atanamadı</li>}
+            {points.some((point) => point.kind === "delivery" && !point.unassigned) && <li data-marker="delivery">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /></svg>Teslimat</li>}
+            {points.some((point) => point.kind === "depot") && <li data-marker="depot">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" /></svg>Depo</li>}
+            {points.some((point) => point.unassigned) && <li data-marker="unassigned">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path className="outer" d="M8 .5 15.5 8 8 15.5.5 8Z" /><path className="inner" d="M8 3.5 12.5 8 8 12.5 3.5 8Z" />
+                <path className="mark" d="M7.25 5h1.5v4h-1.5ZM7.25 10h1.5v1.5h-1.5Z" /></svg>Atanamadı (uyarı)</li>}
           </ul>
         )}
       </header>
@@ -546,7 +620,7 @@ export function MapWorkspace({
         ) : activeRoute ? (
           <span className="planning-map-selection">Seçili rota · {activeRoute.name}</span>
         ) : mapAvailable && (
-          "Kayıtları haritadan veya listeden seçin. Harita odaktayken ok tuşlarıyla gezinin."
+          "Kayıtları haritadan veya listeden seçin. Harita odaktayken ok tuşlarıyla gezinin. Tekerlekle yakınlaştırmak için Ctrl veya ⌘ tuşunu basılı tutun."
         )}
       </div>
     </section>

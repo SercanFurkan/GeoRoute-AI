@@ -15,16 +15,32 @@
   gap: 0.375rem;
 }
 
-.planning-map-legend li::before {
-  content: "";
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  background: var(--color-ink);
+.planning-map-legend svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
 }
 
-.planning-map-legend li[data-marker="delivery"]::before {
-  border-radius: 50%;
-  background: var(--color-action);
+.planning-map-legend [data-marker="delivery"] circle {
+  fill: var(--color-ink);
+  stroke: var(--color-base);
+  stroke-width: 1.5;
+}
+
+.planning-map-legend [data-marker="depot"] rect {
+  fill: var(--color-ink);
+}
+
+.planning-map-legend [data-marker="unassigned"] .outer {
+  fill: var(--workspace-warning);
+}
+
+.planning-map-legend [data-marker="unassigned"] .inner {
+  fill: var(--color-base);
+}
+
+.planning-map-legend [data-marker="unassigned"] .mark {
+  fill: var(--workspace-warning);
 }
 
 .planning-map-tooltip {

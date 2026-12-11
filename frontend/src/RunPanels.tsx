@@ -4,6 +4,8 @@ import { ApiError, clock, type Delivery, type Depot } from "./planning-api";
 import {
   algorithmNames,
   comparisonReasonNames,
+  formatDistance,
+  formatDuration,
   getRunComparison,
   routeColor,
   routeName,
@@ -148,7 +150,7 @@ export function RunConfigDialog({ config, onSave, close }: {
   }
 
   return (
-    <RunDialog title="Optimizasyon ayarları" busy={busy} close={close}>
+    <RunDialog title="Kısıtları düzenle" busy={busy} close={close}>
       <form id={formId} className="planning-dialog__content" onSubmit={(event) => void save(event)} noValidate>
         {error && <p role="alert" className="planning-dialog__error">{error}</p>}
         {Object.values(errors).some(Boolean) && <p role="alert" className="planning-dialog__error">İşaretli alanları kontrol edin.</p>}
@@ -212,7 +214,7 @@ export function RunConfigDialog({ config, onSave, close }: {
       <footer className="planning-dialog__footer">
         <button type="button" onClick={close} disabled={busy}>Vazgeç</button>
         <button className="planning-dialog__primary" type="submit" form={formId} disabled={busy}>
-          {busy ? "Kaydediliyor…" : "Ayarları kaydet"}
+          {busy ? "Kaydediliyor…" : "Kısıtları kaydet"}
         </button>
       </footer>
     </RunDialog>
@@ -220,7 +222,6 @@ export function RunConfigDialog({ config, onSave, close }: {
 }
 
 const metricFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 3 });
-const deltaFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const percentFormat = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const fuelCostFormat = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" });
 const runTimeFormat = new Intl.DateTimeFormat("tr-TR", {
@@ -233,11 +234,27 @@ function raw(value: number | null | undefined, unit = "") {
   return value == null ? "Veri yok" : `${metricFormat.format(value)}${unit ? ` ${unit}` : ""}`;
 }
 
-function delta(value: number | null | undefined, unit: string, percent?: number | null) {
-  if (value == null) return "—";
-  return <>{deltaFormat.format(value)} {unit}{percent != null && (
+type Delta = { value: number | null | undefined; percent?: number | null; format: (value: number) => string };
+
+function signed(value: number, format: (value: number) => string) {
+  return `${value > 0 ? "+" : value < 0 ? "−" : ""}${format(Math.abs(value))}`;
+}
+
+function delta({ value, percent, format }: Delta) {
+  if (value == null) return null;
+  return <>{signed(value, format)}{percent != null && (
     <> <span className="run-delta-percent">({percentFormat.format(percent / 100)})</span></>
   )}</>;
+}
+
+function countDelta(candidate: number | undefined, baseline: number | undefined): Delta {
+  return { value: candidate == null || baseline == null ? null : candidate - baseline, format: (value) => `${metricFormat.format(value)} teslimat` };
+}
+
+function measureDelta(candidate: number | null | undefined, baseline: number | null | undefined, format: (value: number) => string): Delta {
+  if (candidate == null || baseline == null) return { value: null, format };
+  const value = candidate - baseline;
+  return { value, percent: baseline === 0 ? null : value / baseline * 100, format };
 }
 
 function runTitle(run: RunRecord) {
@@ -248,24 +265,35 @@ function dateLabel(value: string) {
   return value.split("-").reverse().join(".");
 }
 
-type MetricRow = { label: string; measure: (run: RunRecord) => ReactNode; delta?: ReactNode };
+type MetricRow = { label: string; measure: (run: RunRecord) => ReactNode; delta?: Delta };
 
 function ComparisonValues({ baseline, candidate, comparison }: {
   baseline: RunRecord;
   candidate: RunRecord;
   comparison?: RunComparison;
 }) {
+  const baseResult = baseline.result;
+  const candidateResult = candidate.result;
+  const comparable = comparison?.comparable === true;
+  const pending = comparison === undefined;
   const rows: MetricRow[] = [
-    { label: "Talep edilen", measure: ({ result }) => raw(result?.requested_ids.length) },
-    { label: "Atanan", measure: ({ result }) => raw(result?.assigned_ids.length) },
-    { label: "Atanamayan", measure: ({ result }) => raw(result?.unassigned.length) },
-    { label: "Plan mesafesi", measure: ({ result }) => raw(result?.total_distance_m, "m"),
-      delta: comparison?.comparable ? delta(comparison.distance_delta_m, "m", comparison.distance_delta_percent) : undefined },
-    { label: "Toplam plan süresi", measure: ({ result }) => raw(result?.total_duration_seconds, "sn"),
-      delta: comparison?.comparable ? delta(comparison.duration_delta_seconds, "sn", comparison.duration_delta_percent) : undefined },
-    { label: "Sürüş süresi", measure: ({ result }) => raw(result?.total_travel_seconds, "sn") },
-    { label: "Hizmet süresi", measure: ({ result }) => raw(result?.total_service_seconds, "sn") },
+    { label: "Talep edilen", measure: ({ result }) => raw(result?.requested_ids.length),
+      delta: countDelta(candidateResult?.requested_ids.length, baseResult?.requested_ids.length) },
+    { label: "Atanan", measure: ({ result }) => raw(result?.assigned_ids.length),
+      delta: countDelta(candidateResult?.assigned_ids.length, baseResult?.assigned_ids.length) },
+    { label: "Atanamayan", measure: ({ result }) => raw(result?.unassigned.length),
+      delta: countDelta(candidateResult?.unassigned.length, baseResult?.unassigned.length) },
+    { label: "Plan mesafesi", measure: ({ result }) => formatDistance(result?.total_distance_m),
+      delta: comparable ? { value: comparison.distance_delta_m, percent: comparison.distance_delta_percent, format: formatDistance } : undefined },
+    { label: "Toplam plan süresi", measure: ({ result }) => formatDuration(result?.total_duration_seconds),
+      delta: comparable ? { value: comparison.duration_delta_seconds, percent: comparison.duration_delta_percent, format: formatDuration } : undefined },
+    { label: "Sürüş süresi", measure: ({ result }) => formatDuration(result?.total_travel_seconds),
+      delta: comparable ? measureDelta(candidateResult?.total_travel_seconds, baseResult?.total_travel_seconds, formatDuration) : undefined },
+    { label: "Hizmet süresi", measure: ({ result }) => formatDuration(result?.total_service_seconds),
+      delta: comparable ? measureDelta(candidateResult?.total_service_seconds, baseResult?.total_service_seconds, formatDuration) : undefined },
   ];
+  const missing = pending ? "Fark yükleniyor." :
+    !comparable ? (comparison.reason && comparisonReasonNames[comparison.reason]) || "Eşdeğerlik doğrulanamadı." : "Ölçü verisi eksik.";
 
   return (
     <table className="run-comparison-table">
@@ -273,7 +301,7 @@ function ComparisonValues({ baseline, candidate, comparison }: {
       <thead><tr><th scope="col">Ölçü</th><th scope="col">Temel</th><th scope="col">Aday</th><th scope="col">Fark</th></tr></thead>
       <tbody>
         {rows.map((row) => <tr key={row.label}>
-          <th scope="row">{row.label}</th><td>{row.measure(baseline)}</td><td>{row.measure(candidate)}</td><td>{row.delta ?? "—"}</td>
+          <th scope="row">{row.label}</th><td>{row.measure(baseline)}</td><td>{row.measure(candidate)}</td><td>{(row.delta && delta(row.delta)) ?? <span title={missing}>—<span className="sr-only"> Fark gösterilemiyor. {missing}</span></span>}</td>
         </tr>)}
       </tbody>
     </table>
@@ -418,14 +446,14 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
   const deliveryById = new Map(deliveries.map((delivery) => [delivery.id, delivery]));
   const depotLabel = (id: string) => {
     const depot = depots.find((entry) => entry.id === id);
-    return depot ? `${depot.name} · ${id}` : id;
+    return depot ? <>{depot.name}<br /><span className="run-id">{id}</span></> : <span className="run-id">{id}</span>;
   };
 
   const metrics = [
-    ["Plan mesafesi", raw(route.distance_m, "m")],
-    ["Toplam plan süresi", raw(route.duration_seconds, "sn")],
-    ["Sürüş süresi", raw(route.travel_seconds, "sn")],
-    ["Hizmet süresi", raw(route.service_seconds, "sn")],
+    ["Plan mesafesi", formatDistance(route.distance_m)],
+    ["Toplam plan süresi", formatDuration(route.duration_seconds)],
+    ["Sürüş süresi", formatDuration(route.travel_seconds)],
+    ["Hizmet süresi", formatDuration(route.service_seconds)],
     ["Yük / kapasite", `${raw(route.load_units)} / ${raw(route.capacity_units)} birim`],
     ["Tahmini yakıt", raw(route.fuel_litres, "L")],
     ["Tahmini yakıt maliyeti", route.fuel_cost_try == null ? "Veri yok" : fuelCostFormat.format(route.fuel_cost_try)],
@@ -462,7 +490,7 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
               return (
                 <li key={stop.delivery_id}>
                   {delivery ? <button className="small-action" type="button" onClick={() => onStop(stop.delivery_id)}>
-                    {delivery.name} <span className="run-id">{stop.delivery_id}</span>
+                    {delivery.name}{!delivery.name.includes(stop.delivery_id) && <> <span className="run-id">{stop.delivery_id}</span></>}
                     {delivery.source === "synthetic" && <span className="planning-dialog__hint"> Örnek veri</span>}
                   </button> : <strong className="run-id">{stop.delivery_id}</strong>}
                   <dl className="run-stop-times">

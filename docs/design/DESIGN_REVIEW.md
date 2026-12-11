@@ -33,3 +33,39 @@ Ana ajan PTV ve Mapbox Studio'yu araştırdı, ekip bulgularını sentezledi ve 
 Görüntüyle harita kullanılabilir alanı ve rota çizgilerinin gerçek altlıktaki ayrımı, yoğun tabloda Türkçe glifler, odağın panel/öğe değişiminde korunması, sağlayıcı ve hata sınırları, operatörün istisna → düzeltme → yeni çalışma → karşılaştırma görevini masaüstü ve telefonda bitirmesi. Yol ağı ve çözüm sağlayıcısının kullanım koşulları, Türkiye kapsaması ve geometri çıktısı teknik inceleme konusu.
 
 Görsel incelik, özgünlük, kullanılabilirlik, bilgi hiyerarşisi, harita etkileşimi, tutarlılık, erişilebilirlik ve işlevsel bütünlük **değerlendirilmedi**. Rakip görüntüleri GeoRoute AI puanına dayanak oluşturmaz. Bir sonraki aşamada kanıt, puan ve açık kusurlar eklenir. [Puanlama ve kabul](UI_ACCEPTANCE_CRITERIA.md)
+
+## Phase 4 · operasyon arayüzü incelemesi
+
+### Döngü 1 · 11 Aralık 2026
+
+Bağımsız inceleyici (`code-reviewer`, salt okunur) 14 kanıt görüntüsünü açtı, canlı Compose yığınında (127.0.0.1:5173, sentetik Ankara-100, yerel OSRM) Chromium headless ile klavye, seçim, sığdırma, karşılaştırma, içe aktarma önizlemesi, 320 px ve %200 metin akışlarını çalıştırdı. Veri değiştiren istek gönderilmedi. Ekran okuyucu ve renk körlüğü simülasyonu yapılmadı.
+
+| Kategori | Puan | Belirleyici kanıt |
+| --- | ---: | --- |
+| Görsel incelik | 6 | Dört görüntüde altlık eksik (yakalama harita boşta olmadan alındı). 390'da kontroller haritayı örtüyor, rota ayrıntısı kesiliyor, durak numaraları çakışıyor. |
+| Özgünlük | 7 | Kendi tokenları ve rota renkleri uygulanmış. Atanamayan elmas/uyarı kodlaması ve seçili rota etiketi şartnameden eksik. |
+| Kullanılabilirlik | 6 | Sonraki çalışmanın algoritması ve hizmet günü gizli, varsayılan tarih (11.12) veriyle (14.12) uyuşmuyor. Boş haritaya tıklama kamerayı taşıyor. |
+| Bilgi hiyerarşisi | 7 | Başlık → kapsam → çalışma → kuyruk/harita/ayrıntı sırası net. Sonraki çalışma kapsamı ve kullanılmayan araç görünmüyor. |
+| Harita etkileşimi | 6 | İki yönlü seçim ve sığdırma çalışıyor. Lejant şekli haritayla uyuşmuyor, Rota 03 ile teslimat işareti 1,40:1. |
+| Tutarlılık | 6 | Şerit km/sa dk, ayrıntı ve karşılaştırma m/sn. "Kısıtları düzenle" ile "Optimizasyon ayarları" adları ayrışıyor. |
+| Erişilebilirlik | 6 | Odak görünür ve geri dönüyor, 320 px ve %200'de dış taşma yok, token kontrastları geçiyor. Haritaya 116 Tab, atanamayan sayısı `aria-hidden`. Ekran okuyucu örneklemesi yok. |
+| İşlevsel bütünlük | 7 | Karşılaştır, önizleme, Haritada göster, Liste/Harita, Yeniden dene çalışıyor. Karşılaştırmada sürüş/hizmet farkı açıklamasız "—". |
+
+Kritik akışlar: P02 koşullu geçti. P01, P03–P07 kısmi. P08 Phase 5 kapsamında. Sonuç **kabul edilmedi**. Düzeltilecek bulgular: P0-1 görüntü yakalamanın harita hazır olmasını beklemesi, P1-1 birim birliği, P1-2 sonraki çalışma kapsamı ve tarih, P1-3 boş tıklama kamerası, P1-4 lejant/elmas kodlaması, P1-5 390 rota ayrıntısı, P1-6 klavye atlama yolu, P1-7 karşılaştırma farkları, P1-8 işaret/rota rengi ayrımı ve P2 terim, ekran okuyucu metni, 390 kontrol yerleşimi.
+
+### Döngü 2 · 11 Aralık 2026
+
+Frontend düzeltmelerinden sonra aynı inceleyici rolü yeni kodu (Vite, 127.0.0.1:15199) ve yeniden alınan 14 görüntüyü inceledi. Kendi Playwright betikleriyle Tab sırası, üç kuyrukta gezinme, odak dönüşü, boş tıklama, Ctrl/⌘ + tekerlek, 390 dokunmatik (tek/iki parmak), 320 px, %200 metin, gri ve deuteranopi/protanopi filtreleri ile erişilebilirlik ağacını sınadı. Veri değiştiren istek yok. Gerçek ekran okuyucu kullanılmadı. Ekip kanıtı: `frontend/tests/live.spec.ts` yalıtılmış QA yığınında içe aktarma → kaynak formları → Rotaları oluştur → karşılaştırma → 390 durak akışını geçti.
+
+| Kategori | Puan | Belirleyici kanıt |
+| --- | ---: | --- |
+| Görsel incelik | 8 | Altlık dört boyutta tam, 390 rota ayrıntısı kesilmiyor, depo etiketi ayrık. 390'da harita ilk ekranın altına itiliyor, 320 px'te menü kesiliyor. |
+| Özgünlük | 8 | Atanamayan elmas + "!", depo kare, teslimat nötr daire. Lejant birebir. Seçili rota etiketi yok. |
+| Kullanılabilirlik | 8 | Sonraki çalışma ve hizmet günü görünür, tarih uyuşmazlığı uyarısı ve düzeltme yolu çalışıyor. Boş tıklama kamerayı oynatmıyor. |
+| Bilgi hiyerarşisi | 8 | Gösterilen ve sonraki çalışma ayrı okunuyor. |
+| Harita etkileşimi | 7 | İki yönlü seçim ve sığdırma çalışıyor. Rota etiketi ve görünürlük denetimi yok, deuteranopide Rota 01/04 ve 02/03 karışıyor. |
+| Tutarlılık | 8 | km ve sa dk birleşti, "Kısıtları düzenle/kaydet" tek tip. Küçük biçim kalıntıları. |
+| Erişilebilirlik | 7 | Haritaya 19 Tab (atlama bağlantısıyla 12), kuyruklarda tek Tab durağı, odak dönüyor, alan hatası bağlı. Koşullu eklenen canlı bölgeler, renksiz rota kimliği eksik, gerçek ekran okuyucu yok. |
+| İşlevsel bütünlük | 8 | Denenen tüm görünür eylemler çalıştı. Playwright 7 geçti. |
+
+Döngü 1'deki P0-1, P1-1–P1-7 düzeltildi. P1-8 kısmi. Sonuç **kabul edilmedi** (6/8 kategori ≥ 8). Döngü 3 hedefi: haritada seçili rota etiketi, yalnız seçili rotayı gösterme ve renksiz rota ayrımı, 390'da duraktan rotaya dönüş, sürekli canlı bölge, tek kaynaktan örnek hizmet günü, biçim kalıntıları, dokunmatik yönerge metni.

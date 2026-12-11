@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { MapWorkspace, type MapPoint, type MapRoute } from "./MapWorkspace";
 import { ImportDialog, ResourceDialog } from "./PlanningDialogs";
 import { ComparisonDialog, RouteInspector, RunConfigDialog } from "./RunPanels";
 import { clock, number, request, sourceName, type Delivery, type Depot, type ResourceKind, type Vehicle, type Workspace } from "./planning-api";
 import { algorithmNames, formatDistance, formatDuration, resultStatusNames, routeColor, routeName, runStatusNames, unassignedReasonNames } from "./runs-api";
-import { usePlanningRuns } from "./usePlanningRuns";
+import { DEMO_SERVICE_DATE, usePlanningRuns } from "./usePlanningRuns";
 import "./workspace.css";
 
 type Item = Delivery | Depot | Vehicle;
@@ -22,6 +22,44 @@ const empty: Workspace = { revision: 0, deliveries: [], vehicles: [], depots: []
 const coordinateFormat = Intl.NumberFormat("tr-TR", { maximumFractionDigits: 5 });
 const sections: [Section, string][] = [["planning", "Planlama"], ["deliveries", "Teslimatlar"], ["vehicles", "Araçlar"], ["depots", "Depolar"]];
 const runDate = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
+
+const dateLabel = (value: string) => value.split("-").reverse().join(".");
+
+function queueRows(list: HTMLElement | null) {
+  return [...list?.querySelectorAll<HTMLButtonElement>("button.queue-row") ?? []];
+}
+
+// Roving tabindex: the list is one Tab stop and the arrow keys move between rows.
+function RovingList({ label, children }: { label: string; children: ReactNode }) {
+  const list = useRef<HTMLUListElement>(null);
+  const last = useRef<Element | null>(null);
+  useEffect(() => {
+    const rows = queueRows(list.current);
+    const current = rows.find((row) => row === document.activeElement) ?? rows.find((row) => row === last.current) ??
+      rows.find((row) => row.getAttribute("aria-pressed") === "true") ?? rows[0];
+    rows.forEach((row) => { row.tabIndex = row === current ? 0 : -1; });
+  });
+
+  function move(event: KeyboardEvent<HTMLUListElement>) {
+    const rows = queueRows(list.current);
+    const index = rows.findIndex((row) => row === document.activeElement);
+    if (index < 0) return;
+    const target = event.key === "ArrowDown" ? index + 1 : event.key === "ArrowUp" ? index - 1 :
+      event.key === "PageDown" ? index + 8 : event.key === "PageUp" ? index - 8 :
+      event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1 : null;
+    if (target === null) return;
+    event.preventDefault();
+    rows[Math.min(Math.max(target, 0), rows.length - 1)]?.focus();
+  }
+
+  function track(event: FocusEvent<HTMLUListElement>) {
+    last.current = event.target as Element;
+    queueRows(list.current).forEach((row) => { row.tabIndex = row === (event.target as Element) ? 0 : -1; });
+  }
+
+  return <ul className="data-queue" ref={list} aria-label={`${label}. Satırlar arasında ok tuşlarıyla gezinin.`}
+    onKeyDown={move} onFocus={track}>{children}</ul>;
+}
 
 export function App() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -43,8 +81,9 @@ export function App() {
   const queueFocus = useRef<HTMLButtonElement | null>(null);
   const queueTitle = useRef<HTMLHeadingElement | null>(null);
   const mapSwitch = useRef<HTMLButtonElement | null>(null);
-  const history = usePlanningRuns();
   const data = workspace ?? empty;
+  const hasExample = data.deliveries.some(({ source }) => source === "synthetic");
+  const history = usePlanningRuns(hasExample ? DEMO_SERVICE_DATE : undefined);
   const run = history.selected;
   const previewRun = history.runs.find((record) => record.id === previewRunId);
   const displayedRun = previewRun ?? run;
@@ -54,6 +93,7 @@ export function App() {
   const resultContext = section === "planning" && (queue !== "deliveries" || routeId !== null);
   const visibleLocations = resultContext ? runLocations : undefined;
   const showRoadResults = section === "planning" && (resultContext || displayedRun?.revision === data.revision);
+  const unassignedIds = useMemo(() => new Set(result?.unassigned.map((item) => item.delivery_id)), [result]);
   const selectedRouteIndex = routeList?.findIndex((route) => route.vehicle_id === routeId) ?? -1;
   const selectedRoute = section === "planning" && selectedRouteIndex >= 0 ? routeList?.[selectedRouteIndex] : undefined;
   const displayingRoute = inspectorOpen && selectedRoute !== undefined;
@@ -82,16 +122,15 @@ export function App() {
 
   const points = useMemo<MapPoint[]>(() => {
     const orders = new Map(selectedRoute?.stops.map((stop, index) => [stop.delivery_id, index + 1]));
-    const unassigned = new Set(result?.unassigned.map((item) => item.delivery_id));
     return [
       ...(visibleLocations?.deliveries ?? data.deliveries).map((item) => ({
         ...item, kind: "delivery" as const, order: orders.get(item.id),
         routeColor: selectedRouteIndex >= 0 ? routeColor(selectedRouteIndex) : undefined,
-        unassigned: Boolean(visibleLocations && unassigned.has(item.id)),
+        unassigned: showRoadResults && unassignedIds.has(item.id),
       })),
       ...(visibleLocations?.depots ?? data.depots).map((item) => ({ ...item, kind: "depot" as const })),
     ];
-  }, [data.deliveries, data.depots, visibleLocations, selectedRoute, selectedRouteIndex, result]);
+  }, [data.deliveries, data.depots, visibleLocations, selectedRoute, selectedRouteIndex, showRoadResults, unassignedIds]);
   const mapRoutes = useMemo<MapRoute[]>(() => showRoadResults ? (routeList ?? []).flatMap((route, index) =>
     route.geometry ? [{
       id: route.vehicle_id, name: routeName(index), color: routeColor(index), source: "road-network" as const,
@@ -108,10 +147,11 @@ export function App() {
   const kind = section === "planning" ? "deliveries" : section;
   const items = data[kind].filter(({ id, name }) =>
     `${name} ${id}`.toLocaleLowerCase("tr-TR").includes(query.trim().toLocaleLowerCase("tr-TR")));
-  const hasExample = data.deliveries.some(({ source }) => source === "synthetic");
   const canRun = !!(workspace && data.deliveries.length && data.vehicles.length && data.depots.length);
   const pending = history.runs.find((entry) => entry.id === history.waitingId) ??
     history.runs.find((entry) => entry.status === "queued" || entry.status === "running");
+  const unusedVehicles = routeList && displayedRun?.revision === data.revision ?
+    data.vehicles.filter((vehicle) => !routeList.some((route) => route.vehicle_id === vehicle.id)) : [];
   const completedCount = history.runs.filter((entry) => entry.status === "completed").length;
 
   function changeSection(next: Section) {
@@ -179,6 +219,19 @@ export function App() {
     }
   }
 
+  function skipToMap() {
+    setMobileView("map");
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".planning-map-canvas canvas")?.focus());
+  }
+
+  function skipToList() {
+    setMobileView("list");
+    requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(".queue-panel .queue-row[tabindex='0']");
+      (row ?? queueTitle.current)?.focus();
+    });
+  }
+
   function showOnMap(point: NonNullable<typeof selectedPoint>) {
     setMobileView("map");
     if (window.matchMedia("(width < 64rem)").matches) {
@@ -231,7 +284,7 @@ export function App() {
           <span><strong>{number.format(data.deliveries.length)}</strong> teslimat</span>
           <span><strong>{number.format(data.vehicles.length)}</strong> araç</span>
           <span><strong>{number.format(data.depots.length)}</strong> depo</span>
-          {section === "planning" && <span className="scope-algorithm">{algorithmNames[history.config.algorithm]} · {history.config.service_date.split("-").reverse().join(".")}</span>}
+          {section === "planning" && <span className="scope-algorithm">Sonraki çalışma: {algorithmNames[history.config.algorithm]} · Hizmet günü {dateLabel(history.config.service_date)}</span>}
           <span className="scope-revision">{workspace ? `Revizyon ${data.revision}` : "Veri bekleniyor"}</span>
         </div>
         {section === "planning" && (history.runs.length > 0 || pending) && <div className="run-strip" data-mobile-expanded={runDetails}>
@@ -268,6 +321,10 @@ export function App() {
         {section === "planning" && result && displayedRun && <p className="run-source">
           {resultStatusNames[result.status] ?? result.status} · Yol ağı {displayedRun.data_date?.split("-").reverse().join(".") ?? "tarih bilinmiyor"} · Trafik verisi kullanılmadı
           {displayedRun.revision !== workspace?.revision && " · Plan değişti; bu çalışma önceki revizyona ait"}
+          {displayedRun.request.service_date !== history.config.service_date && <span className="run-date-note">
+            <strong>Uyarı:</strong> Gösterilen çalışmanın hizmet günü {dateLabel(displayedRun.request.service_date)}. Sonraki çalışma {dateLabel(history.config.service_date)} için oluşturulacak.
+            {" "}<button className="small-action" type="button" onClick={() => setDialog({ type: "constraints" })}>Hizmet gününü değiştir</button>
+          </span>}
         </p>}
         <div className="view-switch" role="group" aria-label="Yerleşim">
           <button ref={mapSwitch} type="button" aria-pressed={mobileView === "map"} onClick={() => setMobileView("map")}>Harita</button>
@@ -275,11 +332,12 @@ export function App() {
         </div>
         <div className="plan-grid" data-view={mobileView} data-inspector={displayingRoute || (inspectorOpen && !!selected)}>
           <section className="queue-panel" aria-labelledby="queue-title">
+            <a className="skip-link" href="#map-title" onClick={(event) => { event.preventDefault(); skipToMap(); }}>Haritaya geç</a>
             {section === "planning" && <div className="queue-tabs" role="group" aria-label="Plan kuyruğu">
               {([["deliveries", "Teslimatlar"], ["routes", "Rotalar"], ["unassigned", "Atanamayanlar"]] as const).map(([key, title]) =>
                 <button key={key} type="button" aria-pressed={queue === key}
                   onClick={() => { setQueue(key); closeInspector(); }}>{title}
-                  {key === "unassigned" && result && <span aria-hidden="true"> {result.unassigned.length}</span>}
+                  {key === "unassigned" && result && <span> {result.unassigned.length}</span>}
                 </button>)}
             </div>}
             <header className="panel-heading">
@@ -300,19 +358,21 @@ export function App() {
               <p>{query ? "Aramayı değiştirerek yeniden deneyin." : "Kayıt ekleyebilir veya Ankara örnek planıyla başlayabilirsiniz."}</p>
               {query && <button type="button" className="small-action" onClick={() => setQuery("")}>Aramayı temizle</button>}
             </div>}
-            {items.length > 0 && <ul className="data-queue">
+            {items.length > 0 && <RovingList label={`${label[kind].plural} listesi`}>
               {items.map((item) => {
                 const active = selection?.kind === kind && selection.id === item.id;
                 return <li key={item.id}>
                   <button type="button" className="queue-row" aria-pressed={active}
                     onClick={(event) => choose({ kind, id: item.id }, event.currentTarget)}>
                     <span><strong>{item.name}</strong><small>{item.id}</small></span>
-                    <span className="queue-end">{item.source === "synthetic" ? "Örnek" : sourceName[item.source]}</span>
+                    {section === "planning" && showRoadResults && unassignedIds.has(item.id) ?
+                      <span className="queue-end queue-warning"><span aria-hidden="true">◆ </span>Atanamadı</span> :
+                      <span className="queue-end">{item.source === "synthetic" ? "Örnek" : sourceName[item.source]}</span>}
                   </button>
                 </li>;
               })}
-            </ul>}</> : queue === "routes" ? (
-              routeList?.length ? <ul className="data-queue">
+            </RovingList>}</> : queue === "routes" ? (
+              routeList?.length ? <><RovingList label="Rota listesi">
                 {routeList.map((route, index) => <li key={route.vehicle_id}>
                   <button type="button" className="queue-row" aria-pressed={routeId === route.vehicle_id}
                     onClick={(event) => chooseRoute(route.vehicle_id, event.currentTarget)}>
@@ -321,9 +381,11 @@ export function App() {
                     <span className="queue-end">{formatDistance(route.distance_m)}</span>
                   </button>
                 </li>)}
-              </ul> : <p className="panel-empty">Görüntülenecek rota yok. Bir çalışma oluşturun veya geçmişten seçin.</p>
+              </RovingList>
+              {unusedVehicles.length > 0 && <p className="queue-note">{unusedVehicles.length} araç kullanılmadı: {unusedVehicles.map((vehicle) => vehicle.id).join(", ")}</p>}</>
+              : <p className="panel-empty">Görüntülenecek rota yok. Bir çalışma oluşturun veya geçmişten seçin.</p>
             ) : (
-              result?.unassigned.length ? <ul className="data-queue">
+              result?.unassigned.length ? <RovingList label="Atanamayan teslimat listesi">
                 {result.unassigned.map((issue) => {
                   const item = runLocations?.deliveries.find((row) => row.id === issue.delivery_id) ??
                     data.deliveries.find((row) => row.id === issue.delivery_id);
@@ -335,10 +397,11 @@ export function App() {
                     </button>
                   </li>;
                 })}
-              </ul> : <p className="panel-empty">{result ? "Bu çalışmada atanmayan teslimat yok." : "Atanmayan teslimatlar çalışma tamamlandığında görünür."}</p>
+              </RovingList> : <p className="panel-empty">{result ? "Bu çalışmada atanmayan teslimat yok." : "Atanmayan teslimatlar çalışma tamamlandığında görünür."}</p>
             )}
           </section>
           <div className="planning-map">
+            <a className="skip-link" href="#queue-title" onClick={(event) => { event.preventDefault(); skipToList(); }}>Listeye geç</a>
             <MapWorkspace points={points} selectedPoint={selectedPoint} focusRequest={focusRequest}
               routes={mapRoutes} selectedRoute={routeId} onSelectRoute={(id) => chooseRoute(id)}
               onSelectPoint={(point) => choose({ kind: point.kind === "depot" ? "depots" : "deliveries", id: point.id })} />
@@ -386,7 +449,7 @@ export function App() {
       {dialog?.type === "resource" && <ResourceDialog {...dialog} workspace={data}
         close={() => setDialog(null)} onChanged={changed} />}
       {dialog?.type === "constraints" && <RunConfigDialog config={history.config}
-        close={() => setDialog(null)} onSave={(next) => { history.saveConfig(next); setNotice("Çalışma ayarları kaydedildi."); }} />}
+        close={() => setDialog(null)} onSave={(next) => { history.saveConfig(next); setNotice("Kısıtlar kaydedildi."); }} />}
       {dialog?.type === "compare" && run && <ComparisonDialog candidate={run} runs={history.runs}
         close={() => setDialog(null)} onPreview={(preview) => {
           setPreviewRunId(preview.id); setRouteId(null); setInspectorOpen(false); setQueue("routes");

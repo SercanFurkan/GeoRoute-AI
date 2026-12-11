@@ -37,7 +37,7 @@ test("opens the Ankara map and reaches the workspace API through Vite", async ({
   await expect(position).toContainText(ankaraCenter);
   await expect(position).toContainText("Yakınlaştırma 10");
   await canvas.click({ position: { x: 40, y: 40 } });
-  await expect(position).not.toContainText(ankaraCenter);
+  await expect(position).toContainText(ankaraCenter);
   expect(consoleErrors).toEqual([]);
 });
 

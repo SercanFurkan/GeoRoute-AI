@@ -5,7 +5,9 @@ import type { RunConfig, RunRecord } from "./runs-api";
 const configKey = "georoute-run-config";
 const supported = ["sequential", "nearest", "cvrp", "vrptw"];
 
-function initialConfig(): RunConfig {
+export const DEMO_SERVICE_DATE = "2026-12-14";
+
+function savedConfig(): RunConfig | null {
   try {
     const config = JSON.parse(localStorage.getItem(configKey) ?? "null") as RunConfig | null;
     if (config && supported.includes(config.algorithm) && /^\d{4}-\d{2}-\d{2}$/.test(config.service_date)
@@ -13,6 +15,10 @@ function initialConfig(): RunConfig {
   } catch {
     // Use the local planning defaults if storage is unavailable.
   }
+  return null;
+}
+
+function defaultConfig(): RunConfig {
   return {
     algorithm: "vrptw",
     service_date: new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date()),
@@ -22,8 +28,11 @@ function initialConfig(): RunConfig {
   };
 }
 
-export function usePlanningRuns() {
-  const [config, setConfig] = useState(initialConfig);
+// defaultServiceDate follows the loaded plan (synthetic data carries its own service day) until the user saves a choice.
+export function usePlanningRuns(defaultServiceDate?: string) {
+  const [saved, setSaved] = useState(savedConfig);
+  const [fallback] = useState(defaultConfig);
+  const config = saved ?? (defaultServiceDate ? { ...fallback, service_date: defaultServiceDate } : fallback);
   const [runs, setRuns] = useState<RunRecord[]>([]);
   const [runId, setRunId] = useState<string | null>(null);
   const [waitingId, setWaitingId] = useState<string | null>(null);
@@ -75,7 +84,7 @@ export function usePlanningRuns() {
     runs.find((record) => record.status === "completed") ?? runs[0] ?? null;
 
   function saveConfig(next: RunConfig) {
-    setConfig(next);
+    setSaved(next);
     try { localStorage.setItem(configKey, JSON.stringify(next)); } catch { /* Keep form values in memory. */ }
   }
 

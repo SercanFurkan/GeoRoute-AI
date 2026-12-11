@@ -39,7 +39,7 @@ test("plans imported deliveries on local roads and compares saved runs", async (
 
   await test.step("Create a depot and vehicle through the resource forms", async () => {
     await nav.getByRole("button", { name: "Depolar" }).click();
-    await page.getByRole("region", { name: "Depolar" })
+    await page.getByRole("main")
       .getByRole("button", { name: "Depo ekle", exact: true }).click();
     await dialog.getByLabel("Kimlik", { exact: true }).fill(depotId);
     await dialog.getByLabel("Ad", { exact: true }).fill("Kızılay QA deposu");
@@ -50,7 +50,7 @@ test("plans imported deliveries on local roads and compares saved runs", async (
     await expect(page.getByRole("button", { name: new RegExp(depotId) })).toBeVisible();
 
     await nav.getByRole("button", { name: "Araçlar" }).click();
-    await page.getByRole("region", { name: "Araçlar" })
+    await page.getByRole("main")
       .getByRole("button", { name: "Araç ekle", exact: true }).click();
     await dialog.getByLabel("Kimlik", { exact: true }).fill(vehicleId);
     await dialog.getByLabel("Ad", { exact: true }).fill("Ankara QA aracı");
@@ -85,7 +85,7 @@ test("plans imported deliveries on local roads and compares saved runs", async (
     await dialog.getByLabel("Algoritma").selectOption("vrptw");
     await dialog.getByLabel("Hizmet günü").fill("2026-12-11");
     await dialog.getByLabel("Çözüm süresi sınırı (saniye)").fill("2");
-    await dialog.getByRole("button", { name: "Ayarları kaydet" }).click();
+    await dialog.getByRole("button", { name: "Kısıtları kaydet" }).click();
 
     const run = await runOptimization(page, request);
     expect(run.request).toMatchObject({ algorithm: "vrptw", service_date: "2026-12-11", time_limit_seconds: 2 });
@@ -108,7 +108,7 @@ test("plans imported deliveries on local roads and compares saved runs", async (
     await inspector.getByRole("button", { name: new RegExp(deliveryId) }).click();
     await expect(camera).toContainText("Merkez 39,92° K, 32,88° D");
 
-    await page.getByRole("button", { name: "Atanamayanlar", exact: true }).click();
+    await page.getByRole("button", { name: /^Atanamayanlar/ }).click();
     await page.getByRole("button", { name: new RegExp(exceptionName) }).click();
     await expect(page.getByRole("complementary", { name: "Seçim ayrıntısı" }))
       .toContainText("Atanamadı · Uygun araç kapasitesi yok");
@@ -120,7 +120,7 @@ test("plans imported deliveries on local roads and compares saved runs", async (
     await dialog.getByLabel("Yakıt tahmini ekle (isteğe bağlı)").check();
     await dialog.getByLabel("Tüketim (L/100 km)").fill("8,5");
     await dialog.getByLabel("Yakıt fiyatı (TL/L)").fill("50");
-    await dialog.getByRole("button", { name: "Ayarları kaydet" }).click();
+    await dialog.getByRole("button", { name: "Kısıtları kaydet" }).click();
     const second = await runOptimization(page, request);
     expect(second.id).not.toBe(first.id);
     expect(second.request).toMatchObject({ fuel_l_per_100_km: 8.5, fuel_price_try_per_l: 50 });
@@ -146,7 +146,11 @@ test("plans imported deliveries on local roads and compares saved runs", async (
     await expect(camera).toBeHidden();
     await page.getByRole("button", { name: "Rotalar", exact: true }).click();
     const route = first.result?.routes.find((entry) => entry.stops.some((stop) => stop.delivery_id === deliveryId));
+    // At phone width the run selector sits behind the run details disclosure.
+    const runDetails = page.getByRole("button", { name: "Çalışma ayrıntısı" });
+    await runDetails.click();
     await page.getByRole("combobox", { name: "Çalışma", exact: true }).selectOption(first.id);
+    await runDetails.click();
     await page.getByRole("button", { name: new RegExp(`Rota .* ${route!.vehicle_id}`) }).click();
     await page.getByRole("complementary", { name: "Rota ayrıntısı" })
       .getByRole("button", { name: new RegExp(deliveryId) }).click();

@@ -222,3 +222,7 @@
 .run-metadata[open] summary { margin-bottom: .5rem; }
 .run-delta-percent { white-space: nowrap; }
 .run-assignment-changes { margin-bottom: .375rem; }
+
+@media (width < 64rem) {
+  .run-route-body { max-height: none; overflow: visible; }
+}
