@@ -1,17 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { MapWorkspace, type MapPoint, type MapRoute } from "./MapWorkspace";
 import { ImportDialog, ResourceDialog } from "./PlanningDialogs";
 import { AssistantPanel } from "./AssistantPanel";
+import { ResourceTable } from "./ResourceTables";
 import type { AssistantContext, AssistantSource } from "./assistant-api";
 import { ComparisonDialog, RouteInspector, RunConfigDialog } from "./RunPanels";
+import { AlgorithmComparisonDialog, comparisonBundle } from "./AlgorithmComparison";
+import { RunFailureMessage, RunStateNotice, RunSummary, qualityLabel, validationLabel } from "./RunSummary";
 import { clock, number, request, sourceName, type Delivery, type Depot, type ResourceKind, type Vehicle, type Workspace } from "./planning-api";
-import { algorithmNames, formatDistance, formatDuration, resultStatusNames, routeColor, routeName, runStatusNames, unassignedReasonNames } from "./runs-api";
-import { DEMO_SERVICE_DATE, usePlanningRuns } from "./usePlanningRuns";
+import {
+  algorithmNames, dateLabel, formatDistance, formatDuration, formatRatio, resultStatusNames, routeColor, routeLoadUtilization, routeName,
+  runStatusNames, unassignedReasonNames,
+} from "./runs-api";
+import { DEMO_SERVICE_DATE, configFromRecord, usePlanningRuns } from "./usePlanningRuns";
 import "./workspace.css";
 
 type Item = Delivery | Depot | Vehicle;
 type Selection = { kind: ResourceKind; id: string };
-type Dialog = { type: "import" | "constraints" | "compare" } | { type: "resource"; kind: ResourceKind; record?: Item };
+type Dialog = { type: "import" | "compare" | "algorithms" } | { type: "constraints"; back?: "algorithms" } |
+  { type: "resource"; kind: ResourceKind; record?: Item };
 type Section = "planning" | ResourceKind;
 type Queue = "deliveries" | "routes" | "unassigned";
 type AssistantKind = "delivery" | "route";
@@ -26,7 +33,8 @@ const coordinateFormat = Intl.NumberFormat("tr-TR", { maximumFractionDigits: 5 }
 const sections: [Section, string][] = [["planning", "Planlama"], ["deliveries", "Teslimatlar"], ["vehicles", "Araçlar"], ["depots", "Depolar"]];
 const runDate = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
 
-const dateLabel = (value: string) => value.split("-").reverse().join(".");
+const listIds = (items: readonly { id: string }[]) =>
+  items.length > 12 ? `${items.slice(0, 12).map((item) => item.id).join(", ")} ve ${items.length - 12} araç daha` : items.map((item) => item.id).join(", ");
 
 function queueRows(list: HTMLElement | null) {
   return [...list?.querySelectorAll<HTMLButtonElement>("button.queue-row") ?? []];
@@ -83,6 +91,9 @@ export function App() {
   const [focusRequest, setFocusRequest] = useState<{pointId: string; kind: MapPoint["kind"]; serial: number}>();
   const [assistant, setAssistant] = useState<AssistantKind | null>(null);
   const [onlySelectedRoute, setOnlySelectedRoute] = useState(false);
+  const [hiddenRoutes, setHiddenRoutes] = useState<{ runId: string | null; ids: readonly string[] }>({ runId: null, ids: [] });
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [fitRequest, setFitRequest] = useState<{ routeIds: string[]; serial: number }>();
   const [mapReturn, setMapReturn] = useState<{ routeId: string; deliveryId: string } | null>(null);
   const assistantButton = useRef<HTMLButtonElement | null>(null);
   const queueFocus = useRef<HTMLButtonElement | null>(null);
@@ -90,10 +101,14 @@ export function App() {
   const mapSwitch = useRef<HTMLButtonElement | null>(null);
   const data = workspace ?? empty;
   const hasExample = data.deliveries.some(({ source }) => source === "synthetic");
-  const history = usePlanningRuns(hasExample ? DEMO_SERVICE_DATE : undefined);
+  const vehicleIds = useMemo(() => workspace ? workspace.vehicles.map((vehicle) => vehicle.id) : null, [workspace]);
+  const history = usePlanningRuns(hasExample ? DEMO_SERVICE_DATE : undefined, vehicleIds);
   const run = history.selected;
+  // A failed or unfinished selection never blanks the screen: the newest completed run stays displayed.
+  const lastCompleted = history.runs.find((record) => record.status === "completed" && record.result) ?? null;
+  const baseRun = run?.status === "completed" ? run : lastCompleted;
   const previewRun = history.runs.find((record) => record.id === previewRunId);
-  const displayedRun = previewRun ?? run;
+  const displayedRun = previewRun ?? baseRun;
   const result = displayedRun?.result;
   const routeList = result?.routes;
   const runLocations = result?.locations;
@@ -104,6 +119,7 @@ export function App() {
   const selectedRouteIndex = routeList?.findIndex((route) => route.vehicle_id === routeId) ?? -1;
   const selectedRoute = section === "planning" && selectedRouteIndex >= 0 ? routeList?.[selectedRouteIndex] : undefined;
   const displayingRoute = inspectorOpen && selectedRoute !== undefined;
+  const hiddenIds = useMemo(() => new Set(hiddenRoutes.runId === displayedRun?.id ? hiddenRoutes.ids : []), [hiddenRoutes, displayedRun?.id]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -129,20 +145,34 @@ export function App() {
 
   const points = useMemo<MapPoint[]>(() => {
     const orders = new Map(selectedRoute?.stops.map((stop, index) => [stop.delivery_id, index + 1]));
+    // Which route each assigned delivery belongs to in the displayed result (lets the map dim and fit by stops).
+    const owners = new Map<string, string>(showRoadResults ?
+      (routeList ?? []).flatMap((route) => route.stops.map((stop) => [stop.delivery_id, route.vehicle_id] as const)) : []);
     return [
       ...(visibleLocations?.deliveries ?? data.deliveries).map((item) => ({
         ...item, kind: "delivery" as const, order: orders.get(item.id),
         routeColor: selectedRouteIndex >= 0 ? routeColor(selectedRouteIndex) : undefined,
         unassigned: showRoadResults && unassignedIds.has(item.id),
+        routeId: owners.get(item.id),
       })),
       ...(visibleLocations?.depots ?? data.depots).map((item) => ({ ...item, kind: "depot" as const })),
     ];
-  }, [data.deliveries, data.depots, visibleLocations, selectedRoute, selectedRouteIndex, showRoadResults, unassignedIds]);
+  }, [data.deliveries, data.depots, visibleLocations, selectedRoute, selectedRouteIndex, showRoadResults, unassignedIds, routeList]);
   const mapRoutes = useMemo<MapRoute[]>(() => showRoadResults ? (routeList ?? []).flatMap((route, index) =>
-    route.geometry && (!onlySelectedRoute || !routeId || route.vehicle_id === routeId) ? [{
+    route.geometry && !hiddenIds.has(route.vehicle_id) && (!onlySelectedRoute || !routeId || route.vehicle_id === routeId) ? [{
       id: route.vehicle_id, name: routeName(index), color: routeColor(index), source: "road-network" as const,
       geometry: route.geometry,
-    }] : []) : [], [routeList, showRoadResults, onlySelectedRoute, routeId]);
+    }] : []) : [], [routeList, showRoadResults, onlySelectedRoute, routeId, hiddenIds]);
+  const routeNotice = useMemo(() => {
+    if (!showRoadResults || !routeList?.length) return undefined;
+    const withoutGeometry = routeList.filter((route) => !route.geometry).length;
+    const hidden = routeList.filter((route) => route.geometry && hiddenIds.has(route.vehicle_id)).length;
+    return [
+      withoutGeometry > 0 && `${withoutGeometry} rota için yol geometrisi yok, çizgi gösterilemiyor. Mesafe ve süre çalışma sonucundan alınır.`,
+      hidden > 0 && `${hidden} rota haritada gizli.`,
+      onlySelectedRoute && routeId && "Yalnız seçili rota gösteriliyor.",
+    ].filter(Boolean).join(" ") || undefined;
+  }, [showRoadResults, routeList, hiddenIds, onlySelectedRoute, routeId]);
   const selectedPoint = selection?.kind === "deliveries" ? {id: selection.id, kind: "delivery" as const} :
     selection?.kind === "depots" ? {id: selection.id, kind: "depot" as const} : null;
   const editable = selection && data[selection.kind].find((item) => item.id === selection.id);
@@ -159,8 +189,14 @@ export function App() {
   const canRun = !!(workspace && data.deliveries.length && data.vehicles.length && data.depots.length);
   const pending = history.runs.find((entry) => entry.id === history.waitingId) ??
     history.runs.find((entry) => entry.status === "queued" || entry.status === "running");
-  const unusedVehicles = routeList && displayedRun?.revision === data.revision ?
-    data.vehicles.filter((vehicle) => !routeList.some((route) => route.vehicle_id === vehicle.id)) : [];
+  const sameRevision = displayedRun?.revision === data.revision;
+  const requestedVehicles = result?.requested_vehicle_ids;
+  const idleVehicles = routeList && sameRevision ? data.vehicles.filter((vehicle) =>
+    !routeList.some((route) => route.vehicle_id === vehicle.id) && (!requestedVehicles || requestedVehicles.includes(vehicle.id))) : [];
+  const skippedVehicles = routeList && sameRevision && requestedVehicles ?
+    data.vehicles.filter((vehicle) => !requestedVehicles.includes(vehicle.id)) : [];
+  const selectedVehicleCount = history.config.vehicle_ids?.length ?? data.vehicles.length;
+  const retryFailure = () => { if (history.failure) void history.submit(data.revision, configFromRecord(history.failure)); };
   const completedCount = history.runs.filter((entry) => entry.status === "completed").length;
 
   function changeSection(next: Section) {
@@ -184,7 +220,18 @@ export function App() {
     focusMobileInspector();
   }
 
+  function setRoutesVisible(ids: readonly string[], visible: boolean) {
+    const runKey = displayedRun?.id ?? null;
+    setHiddenRoutes((current) => {
+      const base = current.runId === runKey ? current.ids : [];
+      const next = visible ? base.filter((id) => !ids.includes(id)) : [...new Set([...base, ...ids])];
+      return { runId: runKey, ids: next };
+    });
+  }
+
   function chooseRoute(id: string, trigger?: HTMLButtonElement) {
+    // Choosing a route shows it: a selected route that is hidden on the map would have nothing to highlight.
+    if (hiddenIds.has(id)) setRoutesVisible([id], true);
     queueFocus.current = trigger ?? null;
     setMapReturn(null);
     setAssistant((open) => open === "route" ? open : null);
@@ -238,6 +285,30 @@ export function App() {
     }
   }
 
+  function fitRoute(id: string) {
+    setRoutesVisible([id], true);
+    setMobileView("map");
+    if (window.matchMedia("(width < 64rem)").matches) {
+      setInspectorOpen(false);
+      setAssistant(null);
+      setMapReturn(null);
+      requestAnimationFrame(() => mapSwitch.current?.focus());
+    }
+    setFitRequest((current) => ({ routeIds: [id], serial: (current?.serial ?? 0) + 1 }));
+  }
+
+  function openUnassigned() {
+    setQueue("unassigned");
+    closeInspector();
+    setMobileView("list");
+    requestAnimationFrame(() => queueTitle.current?.focus());
+  }
+
+  function skipToWorkspace(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    document.getElementById("planning-content")?.focus();
+  }
+
   function skipToMap() {
     setMobileView("map");
     requestAnimationFrame(() => document.querySelector<HTMLElement>(".planning-map-canvas canvas")?.focus());
@@ -259,6 +330,14 @@ export function App() {
       requestAnimationFrame(() => mapSwitch.current?.focus());
     }
     setFocusRequest((current) => ({ pointId: point.id, kind: point.kind, serial: (current?.serial ?? 0) + 1 }));
+  }
+
+  function showInPlanning(kind: "deliveries" | "depots", id: string) {
+    changeSection("planning");
+    setSelection({ kind, id });
+    setInspectorOpen(true);
+    setMobileView("map");
+    setFocusRequest((current) => ({ pointId: id, kind: kind === "depots" ? "depot" : "delivery", serial: (current?.serial ?? 0) + 1 }));
   }
 
   function closeAssistant() {
@@ -319,9 +398,38 @@ export function App() {
     <button className="small-action" type="button" onClick={returnToRoute}>{routeName(selectedRouteIndex)} ayrıntısına dön</button>
   </div>;
 
+  const selectionInspector = !displayingRoute && inspectorOpen && selected && selection && <aside className="plan-inspector" aria-label="Seçim ayrıntısı">
+            <header className="panel-heading">
+              <span>{label[selection.kind].singular} ayrıntısı</span>
+              <button className="small-action" type="button" onClick={closeInspector}>Kapat</button>
+            </header>
+            <div className="inspector-body">
+              <h2>{selected.name}</h2>
+              <p className="identity">{selected.id} · {sourceName[selected.source]}</p>
+              {selectedIssue && <p className="issue-description"><strong>Atanamadı</strong> · {unassignedReasonNames[selectedIssue.reason] ?? "Neden belirtilmedi"}</p>}
+              <dl className="detail-fields">
+                {"longitude" in selected && <><dt>Konum</dt><dd>{coordinateFormat.format(selected.latitude)}, {coordinateFormat.format(selected.longitude)}</dd></>}
+                {editable && "demand_units" in editable && <><dt>Talep</dt><dd>{editable.demand_units} birim</dd>
+                  <dt>Zaman aralığı</dt><dd>{clock(editable.window_start_seconds)}–{clock(editable.window_end_seconds)}</dd>
+                  <dt>Hizmet süresi</dt><dd>{formatDuration(editable.service_seconds)}</dd></>}
+                {"capacity_units" in selected && <><dt>Kapasite</dt><dd>{selected.capacity_units} birim</dd>
+                  <dt>Vardiya</dt><dd>{clock(selected.shift_start_seconds)}–{clock(selected.shift_end_seconds)}</dd>
+                  <dt>Depolar</dt><dd>{selected.start_depot_id} → {selected.end_depot_id}</dd></>}
+              </dl>
+              {historical && <p className="planning-dialog__hint">Ad ve konum seçili çalışmanın kaydından gelir. Talep, zaman aralığı ve hizmet süresi güncel plandan gelir.</p>}
+              <div className="inspector-actions">
+                {selectedPoint && <button className="secondary-action" type="button" onClick={() => showOnMap(selectedPoint)}>Haritada göster</button>}
+                {editable && <button className="secondary-action" type="button"
+                  onClick={() => setDialog({ type: "resource", kind: selection.kind, record: editable })}>Düzenle</button>}
+                {assistantContext?.kind === "delivery" && assistantToggle}
+              </div>
+              {assistantContext?.kind === "delivery" && assistantPanel}
+            </div>
+          </aside>;
+
   return (
     <>
-      <a className="skip-workspace" href="#planning-content">Çalışma alanına geç</a>
+      <a className="skip-workspace" href="#planning-content" onClick={skipToWorkspace}>Çalışma alanına geç</a>
       <header className="site-header product-header">
         <div className="wordmark">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -336,7 +444,7 @@ export function App() {
           ))}
         </nav>
       </header>
-      <main className="product-workspace" id="planning-content">
+      <main className="product-workspace" id="planning-content" tabIndex={-1}>
         <header className="planning-head">
           <div>
             <h1>{section === "planning" ? "Planlama çalışma alanı" : label[section].plural}</h1>
@@ -346,70 +454,99 @@ export function App() {
           </div>
           <div className="planning-actions">
             <button className="secondary-action" type="button" onClick={() => setDialog({ type: "import" })}>İçe aktar</button>
-            {section !== "planning" && <button className="primary-action" type="button"
-              onClick={() => setDialog({ type: "resource", kind })}>{label[kind].singular} ekle</button>}
             {section === "planning" && !hasExample && <button className={canRun ? "secondary-action" : "primary-action"} type="button" disabled={!workspace || busy}
               onClick={() => void loadDemo()}>{busy ? "Örnek yükleniyor…" : "Örnek planı yükle"}</button>}
-            {section === "planning" && <button className="secondary-action" type="button" onClick={() => setDialog({ type: "constraints" })}>Kısıtları düzenle</button>}
+            {section === "planning" && <button className="secondary-action" type="button" onClick={() => setDialog({ type: "constraints" })}>Optimizasyon ayarları</button>}
             {section === "planning" && (canRun || hasExample) && <button className="primary-action" type="button"
               aria-describedby={!canRun ? "run-explanation" : undefined}
               disabled={!canRun || history.submitting || Boolean(pending)}
               onClick={() => void history.submit(data.revision)}>Rotaları oluştur</button>}
           </div>
         </header>
-        <div className="planning-context">
+        <div className="planning-context" data-mobile-expanded={runDetails}>
         <div className="scope-bar" aria-label="Plan kapsamı">
           <span><strong>{number.format(data.deliveries.length)}</strong> teslimat</span>
           <span><strong>{number.format(data.vehicles.length)}</strong> araç</span>
           <span><strong>{number.format(data.depots.length)}</strong> depo</span>
-          {section === "planning" && <span className="scope-algorithm">Sonraki çalışma: {algorithmNames[history.config.algorithm]} · Hizmet günü {dateLabel(history.config.service_date)}</span>}
+          {section === "planning" && <span className="scope-algorithm">Sonraki çalışma: {algorithmNames[history.config.algorithm]}
+            {data.vehicles.length > 0 && ` · ${number.format(selectedVehicleCount)}/${number.format(data.vehicles.length)} araç`} · Hizmet günü {dateLabel(history.config.service_date)}</span>}
+          {section === "planning" && (history.droppedVehicleIds.length > 0 || history.selectionReset) && <span className="scope-warning">
+            Kayıtlı araç seçiminde planda olmayan araç var, Optimizasyon ayarlarını kontrol edin.</span>}
           <span className="scope-revision">{workspace ? `Revizyon ${data.revision}` : "Veri bekleniyor"}</span>
         </div>
-        {section === "planning" && (history.runs.length > 0 || pending) && <div className="run-strip" data-mobile-expanded={runDetails}>
-          <button className="mobile-run-toggle" type="button" aria-expanded={runDetails}
+        {section === "planning" && (history.runs.length > 0 || pending || canRun) && <div className="run-strip" data-mobile-expanded={runDetails}>
+          <button className="mobile-run-toggle" type="button" aria-expanded={runDetails} aria-controls="run-summary"
             onClick={() => setRunDetails((value) => !value)}>Çalışma ayrıntısı</button>
-          <label className="run-history"><span>Çalışma</span>
+          {history.runs.length > 0 && <label className="run-history"><span>Çalışma</span>
             <select value={run?.id ?? ""} onChange={(event) => selectRun(event.target.value)}>
               {history.runs.map((item) => <option key={item.id} value={item.id}>
                 {algorithmNames[item.request.algorithm]} · {runDate.format(new Date(item.created_at))} · {item.id.slice(0, 5)}
+                {item.status !== "completed" ? ` · ${runStatusNames[item.status]}` : ""}
               </option>)}
             </select>
-          </label>
+          </label>}
           {pending && <span className="run-in-progress">{runStatusNames[pending.status]}…</span>}
           {result && <div className="run-metrics" aria-label="Operasyon istatistikleri">
             <span><strong>{result.assigned_ids.length}/{result.requested_ids.length}</strong> atanan</span>
             <span><strong>{formatDistance(result.total_distance_m)}</strong> yol</span>
             <span><strong>{formatDuration(result.total_duration_seconds)}</strong> plan süresi</span>
           </div>}
-          {run?.status === "completed" && completedCount >= 2 && <button className="secondary-action run-compare" type="button"
-            onClick={() => setDialog({ type: "compare" })}>Karşılaştır</button>}
+          <div className="run-strip-actions run-compare">
+            {result && <button className="secondary-action run-summary-toggle" type="button" aria-expanded={summaryOpen} aria-controls="run-summary"
+              onClick={() => setSummaryOpen((value) => !value)}>Çalışma özeti</button>}
+            {baseRun && completedCount >= 2 && <button className="secondary-action" type="button"
+              onClick={() => setDialog({ type: "compare" })}>Karşılaştır</button>}
+            {canRun && <button className="secondary-action" type="button"
+              onClick={() => setDialog({ type: "algorithms" })}>Algoritma karşılaştırması</button>}
+          </div>
         </div>}
+        <RunSummary id="run-summary" run={section === "planning" ? completedRun : null} open={summaryOpen} onShowUnassigned={openUnassigned} />
         </div>
-        {loadError && <div className="workspace-message" role="alert">{loadError}
-          <button className="secondary-action" type="button" onClick={() => void load()}>Yeniden dene</button></div>}
-        {actionError && <div className="workspace-message" role="alert">{actionError}</div>}
-        {history.error && <div className="workspace-message" role="alert">{history.error}</div>}
+        <div className="workspace-alerts" role="alert">
+          {loadError && <div className="workspace-message"><span>{loadError}</span>
+            <button className="secondary-action" type="button" onClick={() => void load()}>Yeniden dene</button></div>}
+          {actionError && <div className="workspace-message">{actionError}</div>}
+          {history.error && <div className="workspace-message">{history.error}</div>}
+          {section === "planning" && history.failure && <div className="workspace-message">
+            <RunFailureMessage run={history.failure} previous={completedRun} canRetry={!history.submitting && !pending}
+              onRetry={retryFailure} onSettings={() => setDialog({ type: "constraints" })} />
+          </div>}
+        </div>
         {section === "planning" && workspace && !canRun && hasExample && <p id="run-explanation">Çalışma için teslimat, araç ve depo gerekli.</p>}
-        <p className="sr-only" role="status" aria-live="polite">{pending ? `Çalışma ${runStatusNames[pending.status].toLowerCase()}…` : notice}</p>
+        <p className="sr-only" role="status" aria-live="polite">{pending ? `Çalışma ${runStatusNames[pending.status].toLowerCase()}…` : history.announcement || notice}</p>
         {notice && <p className="workspace-notice">{notice}</p>}
-        {section === "planning" && run?.error && <div className="workspace-message" role="alert">{run.error.message}</div>}
         {section === "planning" && previewRun && <div className="workspace-notice">
           <span>Harita önizlemesi · {algorithmNames[previewRun.request.algorithm]}</span>
           <button type="button" className="small-action" onClick={() => { setPreviewRunId(null); setRouteId(null); setInspectorOpen(false); }}>Seçili çalışmaya dön</button>
         </div>}
+        {section === "planning" && <RunStateNotice pending={pending} displayed={displayedRun} onShowUnassigned={openUnassigned}
+          onSettings={() => setDialog({ type: "constraints" })} />}
         {section === "planning" && result && displayedRun && <p className="run-source">
-          {resultStatusNames[result.status] ?? result.status} · Yol ağı {displayedRun.data_date?.split("-").reverse().join(".") ?? "tarih bilinmiyor"} · Trafik verisi kullanılmadı
+          {result.status === "complete" ? resultStatusNames.complete : "Çözüm"}
+          {qualityLabel(result) && `: ${qualityLabel(result)}`}
+          {validationLabel(result) && ` · Kısıt denetimi: ${validationLabel(result)?.text}`}
+          {` · Yol ağı ${displayedRun.data_date?.split("-").reverse().join(".") ?? "tarih bilinmiyor"} · Trafik verisi kullanılmadı`}
           {displayedRun.revision !== workspace?.revision && " · Plan değişti; bu çalışma önceki revizyona ait"}
           {displayedRun.request.service_date !== history.config.service_date && <span className="run-date-note">
             <strong>Uyarı:</strong> Gösterilen çalışmanın hizmet günü {dateLabel(displayedRun.request.service_date)}. Sonraki çalışma {dateLabel(history.config.service_date)} için oluşturulacak.
             {" "}<button className="small-action" type="button" onClick={() => setDialog({ type: "constraints" })}>Hizmet gününü değiştir</button>
           </span>}
         </p>}
-        <div className="view-switch" role="group" aria-label="Yerleşim">
+        {section === "planning" && <div className="view-switch" role="group" aria-label="Yerleşim">
           <button ref={mapSwitch} type="button" aria-pressed={mobileView === "map"} onClick={() => setMobileView("map")}>Harita</button>
           <button type="button" aria-pressed={mobileView === "list"} onClick={() => setMobileView("list")}>Liste</button>
-        </div>
-        <div className="plan-grid" data-view={mobileView} data-inspector={displayingRoute || (inspectorOpen && !!selected)}>
+        </div>}
+        {section !== "planning" && <div className="resource-layout" data-inspector={inspectorOpen && !!selected}>
+          <ResourceTable kind={section} workspace={data} run={completedRun}
+            selectedId={selection?.kind === section ? selection.id : null}
+            onSelect={(id, trigger) => choose({ kind: section, id }, trigger as HTMLButtonElement | undefined)}
+            onEdit={(id) => { const record = data[section].find((item) => item.id === id); if (record) setDialog({ type: "resource", kind: section, record }); }}
+            onAdd={() => setDialog({ type: "resource", kind: section })}
+            onImport={() => setDialog({ type: "import" })}
+            onShowOnMap={section === "vehicles" ? undefined : (id) => showInPlanning(section, id)} />
+          {selectionInspector}
+        </div>}
+        {section === "planning" &&         <div className="plan-grid" data-view={mobileView} data-inspector={displayingRoute || (inspectorOpen && !!selected)}>
           <section className="queue-panel" aria-labelledby="queue-title">
             <a className="skip-link" href="#map-title" onClick={(event) => { event.preventDefault(); skipToMap(); }}>Haritaya geç</a>
             {section === "planning" && <div className="queue-tabs" role="group" aria-label="Plan kuyruğu">
@@ -456,17 +593,33 @@ export function App() {
                   onChange={(event) => setOnlySelectedRoute(event.target.checked)} />
                 <span>Yalnız seçili rotayı göster{routeId === null && <small> (önce bir rota seçin)</small>}</span>
               </label>
+              <div className="route-visibility-bar">
+                <span><strong>{routeList.length - routeList.filter((route) => hiddenIds.has(route.vehicle_id)).length}</strong>/{routeList.length} görünür</span>
+                <button className="small-action" type="button" onClick={() => setRoutesVisible(routeList.map((route) => route.vehicle_id), true)}
+                  disabled={hiddenIds.size === 0}>Tümünü göster</button>
+                <button className="small-action" type="button" onClick={() => setRoutesVisible(routeList.map((route) => route.vehicle_id), false)}
+                  disabled={hiddenIds.size >= routeList.length}>Tümünü gizle</button>
+              </div>
               <RovingList label="Rota listesi">
-                {routeList.map((route, index) => <li key={route.vehicle_id}>
-                  <button type="button" className="queue-row" aria-pressed={routeId === route.vehicle_id}
-                    onClick={(event) => chooseRoute(route.vehicle_id, event.currentTarget)}>
-                    <span><strong><i className="route-sample" style={{ color: routeColor(index) }} />{routeName(index)}</strong>
-                      <small>{route.vehicle_id} · {route.stops.length} durak</small></span>
-                    <span className="queue-end">{formatDistance(route.distance_m)}</span>
-                  </button>
-                </li>)}
+                {routeList.map((route, index) => {
+                  const hidden = hiddenIds.has(route.vehicle_id);
+                  const load = routeLoadUtilization(route);
+                  return <li key={route.vehicle_id} className="route-row">
+                    <label className="route-visibility">
+                      <input type="checkbox" checked={!hidden} aria-label={`${routeName(index)} haritada görünür`}
+                        onChange={(event) => setRoutesVisible([route.vehicle_id], event.target.checked)} />
+                    </label>
+                    <button type="button" className="queue-row" aria-pressed={routeId === route.vehicle_id}
+                      onClick={(event) => chooseRoute(route.vehicle_id, event.currentTarget)}>
+                      <span><strong><i className="route-sample" style={{ color: routeColor(index) }} />{routeName(index)}{hidden && <small> · haritada gizli</small>}</strong>
+                        <small>{route.vehicle_id} · {route.stops.length} durak{load != null && ` · yük ${formatRatio(load)}`}</small></span>
+                      <span className="queue-end">{formatDistance(route.distance_m)}</span>
+                    </button>
+                  </li>;
+                })}
               </RovingList>
-              {unusedVehicles.length > 0 && <p className="queue-note">{unusedVehicles.length} araç kullanılmadı: {unusedVehicles.map((vehicle) => vehicle.id).join(", ")}</p>}</>
+              {idleVehicles.length > 0 && <p className="queue-note">Seçili ama rota almayan {idleVehicles.length} araç: {listIds(idleVehicles)}</p>}
+              {skippedVehicles.length > 0 && <p className="queue-note">Bu çalışmaya seçilmeyen {skippedVehicles.length} araç: {listIds(skippedVehicles)}</p>}</>
               : <p className="panel-empty">Görüntülenecek rota yok. Bir çalışma oluşturun veya geçmişten seçin.</p>
             ) : (
               result?.unassigned.length ? <RovingList label="Atanamayan teslimat listesi">
@@ -489,6 +642,7 @@ export function App() {
             {mapSummary}
             <MapWorkspace points={points} selectedPoint={selectedPoint} focusRequest={focusRequest}
               routes={mapRoutes} selectedRoute={routeId} onSelectRoute={(id) => chooseRoute(id)}
+              routeNotice={routeNotice} fitRequest={fitRequest}
               onSelectPoint={(point) => choose({ kind: point.kind === "depot" ? "depots" : "deliveries", id: point.id })} />
           </div>
           {displayingRoute && selectedRoute && <aside className="plan-inspector" aria-label="Rota ayrıntısı">
@@ -496,6 +650,7 @@ export function App() {
               deliveries={result?.locations?.deliveries ?? data.deliveries}
               depots={result?.locations?.depots ?? data.depots} dataDate={displayedRun?.data_date}
               assistant={assistantContext?.kind === "route" && <div className="assistant-slot">{assistantToggle}{assistantPanel}</div>}
+              onFit={() => fitRoute(selectedRoute.vehicle_id)}
               close={closeInspector} onStop={(id) => {
                 const point = { id, kind: "delivery" as const };
                 setMapReturn({ routeId: selectedRoute.vehicle_id, deliveryId: id });
@@ -503,46 +658,25 @@ export function App() {
                 showOnMap(point);
               }} />
           </aside>}
-          {!displayingRoute && inspectorOpen && selected && selection && <aside className="plan-inspector" aria-label="Seçim ayrıntısı">
-            <header className="panel-heading">
-              <span>{label[selection.kind].singular} ayrıntısı</span>
-              <button className="small-action" type="button" onClick={closeInspector}>Kapat</button>
-            </header>
-            <div className="inspector-body">
-              <h2>{selected.name}</h2>
-              <p className="identity">{selected.id} · {sourceName[selected.source]}</p>
-              {selectedIssue && <p className="issue-description"><strong>Atanamadı</strong> · {unassignedReasonNames[selectedIssue.reason] ?? "Neden belirtilmedi"}</p>}
-              <dl className="detail-fields">
-                {"longitude" in selected && <><dt>Konum</dt><dd>{coordinateFormat.format(selected.latitude)}, {coordinateFormat.format(selected.longitude)}</dd></>}
-                {editable && "demand_units" in editable && <><dt>Talep</dt><dd>{editable.demand_units} birim</dd>
-                  <dt>Zaman aralığı</dt><dd>{clock(editable.window_start_seconds)}–{clock(editable.window_end_seconds)}</dd>
-                  <dt>Hizmet süresi</dt><dd>{formatDuration(editable.service_seconds)}</dd></>}
-                {"capacity_units" in selected && <><dt>Kapasite</dt><dd>{selected.capacity_units} birim</dd>
-                  <dt>Vardiya</dt><dd>{clock(selected.shift_start_seconds)}–{clock(selected.shift_end_seconds)}</dd>
-                  <dt>Depolar</dt><dd>{selected.start_depot_id} → {selected.end_depot_id}</dd></>}
-              </dl>
-              {historical && <p className="planning-dialog__hint">Ad ve konum seçili çalışmanın kaydından gelir. Talep, zaman aralığı ve hizmet süresi güncel plandan gelir.</p>}
-              <div className="inspector-actions">
-                {selectedPoint && <button className="secondary-action" type="button" onClick={() => showOnMap(selectedPoint)}>Haritada göster</button>}
-                {editable && <button className="secondary-action" type="button"
-                  onClick={() => setDialog({ type: "resource", kind: selection.kind, record: editable })}>Düzenle</button>}
-                {assistantContext?.kind === "delivery" && assistantToggle}
-              </div>
-              {assistantContext?.kind === "delivery" && assistantPanel}
-            </div>
-          </aside>}
-        </div>
+          {selectionInspector}
+        </div>}
       </main>
       {dialog?.type === "import" && <ImportDialog close={() => setDialog(null)} onChanged={changed} />}
       {dialog?.type === "resource" && <ResourceDialog {...dialog} workspace={data}
         close={() => setDialog(null)} onChanged={changed} />}
-      {dialog?.type === "constraints" && <RunConfigDialog config={history.config}
-        close={() => setDialog(null)} onSave={(next) => { history.saveConfig(next); setNotice("Kısıtlar kaydedildi."); }} />}
-      {dialog?.type === "compare" && run && <ComparisonDialog candidate={run} runs={history.runs}
+      {dialog?.type === "constraints" && <RunConfigDialog config={history.config} workspace={data}
+        droppedVehicleIds={history.droppedVehicleIds} selectionReset={history.selectionReset}
+        close={() => setDialog(dialog.back ? { type: dialog.back } : null)}
+        onSave={(next) => { history.saveConfig(next); setNotice("Optimizasyon ayarları kaydedildi."); }} />}
+      {dialog?.type === "compare" && baseRun && <ComparisonDialog candidate={baseRun} runs={history.runs}
         close={() => setDialog(null)} onPreview={(preview) => {
           setPreviewRunId(preview.id); setRouteId(null); setInspectorOpen(false); setQueue("routes");
           setMobileView("map"); setDialog(null);
         }} />}
+      {dialog?.type === "algorithms" && <AlgorithmComparisonDialog runs={history.runs} revision={data.revision} config={history.config}
+        canRun={canRun} submitting={history.submitting} batch={history.batch} pending={pending} error={history.error}
+        onRunAll={() => void history.submitMany(data.revision, comparisonBundle)}
+        onSettings={() => setDialog({ type: "constraints", back: "algorithms" })} close={() => setDialog(null)} />}
     </>
   );
 }

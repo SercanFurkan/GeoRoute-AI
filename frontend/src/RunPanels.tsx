@@ -1,271 +1,65 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ApiError, clock, type Delivery, type Depot } from "./planning-api";
+import { RunDialog } from "./RunDialog";
+import { appliedObjective, qualityLabel } from "./RunSummary";
+import { countDelta, delta, measureDelta, raw, type Delta } from "./run-format";
 import {
   algorithmNames,
   comparisonReasonNames,
+  costSavingsReasonNames,
+  dateLabel,
   formatDistance,
   formatDuration,
+  formatRatio,
   getRunComparison,
   routeColor,
+  routeLoadUtilization,
   routeName,
-  type RunAlgorithm,
+  routeWorkUtilization,
+  tryFormat,
   type RunComparison,
-  type RunConfig,
   type RunRecord,
   type RunRoute,
 } from "./runs-api";
 import "./dialogs.css";
 import "./runs.css";
 
-function RunDialog({ title, close, busy = false, wide = false, children }: {
-  title: string;
-  close: () => void;
-  busy?: boolean;
-  wide?: boolean;
-  children: ReactNode;
-}) {
-  const element = useRef<HTMLDialogElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const id = useId();
+export { RunConfigDialog } from "./RunConfigDialog";
 
-  useLayoutEffect(() => {
-    const dialog = element.current;
-    if (!dialog) return;
-    const opener = document.activeElement;
-    dialog.showModal();
-    heading.current?.focus();
-    return () => {
-      dialog.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, []);
-
-  return (
-    <dialog ref={element} className={wide ? "planning-dialog run-dialog-wide" : "planning-dialog"} aria-labelledby={id}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) close();
-      }}>
-      <header className="planning-dialog__header">
-        <h2 ref={heading} id={id} tabIndex={-1}>{title}</h2>
-      </header>
-      {children}
-    </dialog>
-  );
-}
-
-type ConfigField = "service_date" | "time_limit_seconds" | "fuel_l_per_100_km" | "fuel_price_try_per_l";
-type ConfigErrors = Partial<Record<ConfigField, string>>;
-const fuelFields: readonly ConfigField[] = ["fuel_l_per_100_km", "fuel_price_try_per_l"];
-const configFields: readonly ConfigField[] = ["service_date", "time_limit_seconds", ...fuelFields];
-
-function parseFuel(value: string) {
-  return /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.trim().replace(",", ".")) : NaN;
-}
-
-export function RunConfigDialog({ config, onSave, close }: {
-  config: RunConfig;
-  onSave: (config: RunConfig) => void | Promise<void>;
-  close: () => void;
-}) {
-  const formId = useId();
-  const [algorithm, setAlgorithm] = useState(config.algorithm);
-  const [serviceDate, setServiceDate] = useState(config.service_date);
-  const [fuelEnabled, setFuelEnabled] = useState(config.fuel_l_per_100_km != null || config.fuel_price_try_per_l != null);
-  const [errors, setErrors] = useState<ConfigErrors>({});
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const limit = Number(data.get("time_limit_seconds"));
-    const consumption = fuelEnabled ? parseFuel(String(data.get("fuel_l_per_100_km") ?? "")) : null;
-    const price = fuelEnabled ? parseFuel(String(data.get("fuel_price_try_per_l") ?? "")) : null;
-    const nextErrors: ConfigErrors = {};
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate) || serviceDate.startsWith("0000")) {
-      nextErrors.service_date = "Geçerli bir hizmet günü seçin.";
-    }
-    if (!Number.isInteger(limit) || limit < 1 || limit > 60) {
-      nextErrors.time_limit_seconds = "1 ile 60 arasında bir tam sayı girin.";
-    }
-    const fuelError = "0 ile 1.000.000 arasında bir değer girin.";
-    if (consumption !== null && (!Number.isFinite(consumption) || consumption < 0 || consumption > 1_000_000)) {
-      nextErrors.fuel_l_per_100_km = fuelError;
-    }
-    if (price !== null && (!Number.isFinite(price) || price < 0 || price > 1_000_000)) {
-      nextErrors.fuel_price_try_per_l = fuelError;
-    }
-
-    setErrors(nextErrors);
-    setError("");
-    const invalid = configFields.find((field) => nextErrors[field]);
-    if (invalid) {
-      const node = form.elements.namedItem(invalid);
-      if (node instanceof HTMLElement) node.focus();
-      return;
-    }
-
-    setBusy(true);
-    try {
-      await onSave({
-        algorithm,
-        service_date: serviceDate,
-        time_limit_seconds: limit,
-        fuel_l_per_100_km: consumption,
-        fuel_price_try_per_l: price,
-      });
-      close();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Ayarlar kaydedilemedi. Yeniden deneyin.");
-      setBusy(false);
-    }
-  }
-
-  function fieldId(field: ConfigField) {
-    return `${formId}-${field}`;
-  }
-
-  function fieldAttributes(field: ConfigField) {
-    return {
-      id: fieldId(field),
-      name: field,
-      "aria-invalid": Boolean(errors[field]),
-      "aria-describedby": [
-        field === "service_date" ? `${formId}-timezone` : null,
-        errors[field] ? `${fieldId(field)}-error` : null,
-      ].filter(Boolean).join(" ") || undefined,
-      onChange(event: ChangeEvent<HTMLInputElement>) {
-        if (field === "service_date") setServiceDate(event.currentTarget.value);
-        if (errors[field]) setErrors((previous) => ({ ...previous, [field]: undefined }));
-      },
-    };
-  }
-
-  function fieldError(field: ConfigField) {
-    return errors[field] && <span className="planning-dialog__field-error" id={`${fieldId(field)}-error`}>{errors[field]}</span>;
-  }
-
-  return (
-    <RunDialog title="Kısıtları düzenle" busy={busy} close={close}>
-      <form id={formId} className="planning-dialog__content" onSubmit={(event) => void save(event)} noValidate>
-        {error && <p role="alert" className="planning-dialog__error">{error}</p>}
-        {Object.values(errors).some(Boolean) && <p role="alert" className="planning-dialog__error">İşaretli alanları kontrol edin.</p>}
-        <fieldset disabled={busy} className="planning-dialog__editor">
-          <legend className="sr-only">Çalışma ayarları</legend>
-          <div className="planning-dialog__field">
-            <label htmlFor={`${formId}-algorithm`}>Algoritma</label>
-            <select id={`${formId}-algorithm`} value={algorithm} aria-describedby={`${formId}-constraints`}
-              onChange={(event) => setAlgorithm(event.currentTarget.value as RunAlgorithm)}>
-              {Object.entries(algorithmNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <p id={`${formId}-constraints`} className="planning-dialog__hint">
-              {algorithm === "cvrp"
-                ? "Bu yöntem kapasiteyi uygular. Teslimat zaman aralıkları hesaba katılmaz."
-                : "Kapasite ve teslimat zaman aralıkları uygulanır."}
-            </p>
-          </div>
-          <div className="planning-dialog__grid">
-            <div className="planning-dialog__field">
-              <label htmlFor={fieldId("service_date")}>Hizmet günü</label>
-              <input type="date" required value={serviceDate} {...fieldAttributes("service_date")} />
-              <p id={`${formId}-timezone`} className="planning-dialog__hint">
-                {serviceDate ? `${dateLabel(serviceDate)} · ` : ""}Europe/Istanbul saat dilimi
-              </p>
-              {fieldError("service_date")}
-            </div>
-            <div className="planning-dialog__field">
-              <label htmlFor={fieldId("time_limit_seconds")}>Çözüm süresi sınırı (saniye)</label>
-              <input type="number" inputMode="numeric" min={1} max={60} step={1} required
-                defaultValue={config.time_limit_seconds} {...fieldAttributes("time_limit_seconds")} />
-              {fieldError("time_limit_seconds")}
-            </div>
-          </div>
-          <fieldset className="planning-dialog__group">
-            <legend>Yakıt tahmini</legend>
-            <label className="run-fuel-toggle">
-              <input type="checkbox" checked={fuelEnabled} aria-controls={`${formId}-fuel`} onChange={(event) => {
-                setFuelEnabled(event.currentTarget.checked);
-                setErrors((previous) => ({ ...previous, fuel_l_per_100_km: undefined, fuel_price_try_per_l: undefined }));
-              }} />
-              <span>Yakıt tahmini ekle (isteğe bağlı)</span>
-            </label>
-            <div className="planning-dialog__grid" id={`${formId}-fuel`} hidden={!fuelEnabled}>
-              <div className="planning-dialog__field">
-                <label htmlFor={fieldId("fuel_l_per_100_km")}>Tüketim (L/100 km)</label>
-                <input type="text" inputMode="decimal" required={fuelEnabled}
-                  defaultValue={config.fuel_l_per_100_km ?? ""} {...fieldAttributes("fuel_l_per_100_km")} />
-                {fieldError("fuel_l_per_100_km")}
-              </div>
-              <div className="planning-dialog__field">
-                <label htmlFor={fieldId("fuel_price_try_per_l")}>Yakıt fiyatı (TL/L)</label>
-                <input type="text" inputMode="decimal" required={fuelEnabled}
-                  defaultValue={config.fuel_price_try_per_l ?? ""} {...fieldAttributes("fuel_price_try_per_l")} />
-                {fieldError("fuel_price_try_per_l")}
-              </div>
-            </div>
-            {fuelEnabled && <p className="planning-dialog__hint">Tahmin yol mesafesi, tüketim ve girdiğiniz fiyatla hesaplanır.</p>}
-          </fieldset>
-        </fieldset>
-      </form>
-      <footer className="planning-dialog__footer">
-        <button type="button" onClick={close} disabled={busy}>Vazgeç</button>
-        <button className="planning-dialog__primary" type="submit" form={formId} disabled={busy}>
-          {busy ? "Kaydediliyor…" : "Kısıtları kaydet"}
-        </button>
-      </footer>
-    </RunDialog>
-  );
-}
-
-const metricFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 3 });
-const percentFormat = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 2 });
-const fuelCostFormat = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" });
 const runTimeFormat = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "short",
   timeStyle: "short",
   timeZone: "Europe/Istanbul",
 });
 
-function raw(value: number | null | undefined, unit = "") {
-  return value == null ? "Veri yok" : `${metricFormat.format(value)}${unit ? ` ${unit}` : ""}`;
-}
-
-type Delta = { value: number | null | undefined; percent?: number | null; format: (value: number) => string };
-
-function signed(value: number, format: (value: number) => string) {
-  return `${value > 0 ? "+" : value < 0 ? "−" : ""}${format(Math.abs(value))}`;
-}
-
-function delta({ value, percent, format }: Delta) {
-  if (value == null) return null;
-  return <>{signed(value, format)}{percent != null && (
-    <> <span className="run-delta-percent">({signed(percent, (magnitude) => percentFormat.format(magnitude / 100))})</span></>
-  )}</>;
-}
-
-function countDelta(candidate: number | undefined, baseline: number | undefined): Delta {
-  return { value: candidate == null || baseline == null ? null : candidate - baseline, format: (value) => `${metricFormat.format(value)} teslimat` };
-}
-
-function measureDelta(candidate: number | null | undefined, baseline: number | null | undefined, format: (value: number) => string): Delta {
-  if (candidate == null || baseline == null) return { value: null, format };
-  const value = candidate - baseline;
-  return { value, percent: baseline === 0 ? null : value / baseline * 100, format };
-}
-
 function runTitle(run: RunRecord) {
   return `${algorithmNames[run.request.algorithm]} · Revizyon ${run.revision} · ${runTimeFormat.format(new Date(run.created_at))}`;
 }
 
-function dateLabel(value: string) {
-  return value.split("-").reverse().join(".");
-}
+type MetricRow = {
+  label: string;
+  measure: (run: RunRecord) => ReactNode;
+  delta?: Delta;
+  /** Rows without a numeric difference (text values) leave the difference cell empty. */
+  plain?: boolean;
+  /** Replaces the generic difference cell. */
+  diff?: ReactNode;
+};
 
-type MetricRow = { label: string; measure: (run: RunRecord) => ReactNode; delta?: Delta };
+function costDifference(comparison: RunComparison | undefined): ReactNode {
+  if (!comparison?.comparable) return undefined;
+  const savings = comparison.cost_savings;
+  if (savings?.estimated_cost_savings_try != null) {
+    // The API reports savings as baseline minus candidate; the table shows candidate minus baseline.
+    return <>{delta({ value: -savings.estimated_cost_savings_try,
+      percent: savings.estimated_cost_savings_percent == null ? null : -savings.estimated_cost_savings_percent,
+      format: (value) => tryFormat.format(value) })} <span className="run-estimate-tag">Tahmini</span></>;
+  }
+  const reason = comparison.cost_savings_reason;
+  return <span className="run-cell-note">{(reason && (costSavingsReasonNames[reason] ?? comparisonReasonNames[reason as keyof typeof comparisonReasonNames])) ||
+    "Maliyet farkı hesaplanamadı."}</span>;
+}
 
 function ComparisonValues({ baseline, candidate, comparison }: {
   baseline: RunRecord;
@@ -276,7 +70,13 @@ function ComparisonValues({ baseline, candidate, comparison }: {
   const candidateResult = candidate.result;
   const comparable = comparison?.comparable === true;
   const pending = comparison === undefined;
+  const cost = (run: RunRecord) => {
+    const value = run.result?.cost_estimate?.total_fuel_cost_try;
+    return value == null ? "Girilmedi" : <>{tryFormat.format(value)} <span className="run-estimate-tag">Tahmini</span></>;
+  };
   const rows: MetricRow[] = [
+    { label: "Çözüm niteliği", measure: ({ result }) => qualityLabel(result) ?? "Veri yok", plain: true },
+    { label: "Hedef", measure: (run) => run.result ? appliedObjective(run.result, run) : "Veri yok", plain: true },
     { label: "Talep edilen", measure: ({ result }) => raw(result?.requested_ids.length),
       delta: countDelta(candidateResult?.requested_ids.length, baseResult?.requested_ids.length) },
     { label: "Atanan", measure: ({ result }) => raw(result?.assigned_ids.length),
@@ -291,6 +91,10 @@ function ComparisonValues({ baseline, candidate, comparison }: {
       delta: comparable ? measureDelta(candidateResult?.total_travel_seconds, baseResult?.total_travel_seconds, formatDuration) : undefined },
     { label: "Hizmet süresi", measure: ({ result }) => formatDuration(result?.total_service_seconds),
       delta: comparable ? measureDelta(candidateResult?.total_service_seconds, baseResult?.total_service_seconds, formatDuration) : undefined },
+    { label: "Bekleme süresi", measure: ({ result }) => formatDuration(result?.total_waiting_seconds),
+      delta: comparable && baseResult?.total_waiting_seconds != null && candidateResult?.total_waiting_seconds != null ?
+        measureDelta(candidateResult.total_waiting_seconds, baseResult.total_waiting_seconds, formatDuration) : undefined },
+    { label: "Yakıt maliyeti", measure: cost, diff: costDifference(comparison) },
   ];
   const missing = pending ? "Fark yükleniyor." :
     !comparable ? (comparison.reason && comparisonReasonNames[comparison.reason]) || "Eşdeğerlik doğrulanamadı." : "Ölçü verisi eksik.";
@@ -300,9 +104,13 @@ function ComparisonValues({ baseline, candidate, comparison }: {
       <caption className="sr-only">İki çalışmanın plan ölçüleri</caption>
       <thead><tr><th scope="col">Ölçü</th><th scope="col">Temel</th><th scope="col">Aday</th><th scope="col">Fark</th></tr></thead>
       <tbody>
-        {rows.map((row) => <tr key={row.label}>
-          <th scope="row">{row.label}</th><td>{row.measure(baseline)}</td><td>{row.measure(candidate)}</td><td>{(row.delta && delta(row.delta)) ?? <span title={missing}>—<span className="sr-only"> Fark gösterilemiyor. {missing}</span></span>}</td>
-        </tr>)}
+        {rows.map((row) => {
+          const difference = row.diff ?? (row.delta && delta(row.delta));
+          return <tr key={row.label}>
+            <th scope="row">{row.label}</th><td>{row.measure(baseline)}</td><td>{row.measure(candidate)}</td>
+            <td>{row.plain ? null : difference ?? <span title={missing}>—<span className="sr-only"> Fark gösterilemiyor. {missing}</span></span>}</td>
+          </tr>;
+        })}
       </tbody>
     </table>
   );
@@ -368,8 +176,14 @@ export function ComparisonDialog({ runs, candidate, onPreview, close }: {
   }
 
   return (
-    <RunDialog title="Çalışmaları karşılaştır" wide close={close}>
+    <RunDialog title="Çalışmaları karşılaştır" size="wide" close={close}>
       <div className="planning-dialog__content">
+        {/* Live regions stay mounted so later text changes are announced. */}
+        <p role="status" className="run-live-region">{baselineRun && !activeResponse ? "Karşılaştırma yükleniyor…" : null}</p>
+        <div className="run-comparison-error">
+          <p role="alert" className="planning-dialog__error run-live-region">{activeResponse?.error ?? null}</p>
+          {activeResponse?.error && <button type="button" onClick={() => setRetry((previous) => previous + 1)}>Yeniden dene</button>}
+        </div>
         {baselineRun ? (
           <>
             <div className="planning-dialog__field">
@@ -383,11 +197,6 @@ export function ComparisonDialog({ runs, candidate, onPreview, close }: {
               <RunIdentity label="Aday" run={candidateRun} />
             </div>
             <p className="planning-dialog__hint">Hizmet günü Europe/Istanbul saat dilimindedir.</p>
-            {!activeResponse && <p role="status">Karşılaştırma yükleniyor…</p>}
-            {activeResponse?.error && <div className="run-comparison-error">
-              <p role="alert" className="planning-dialog__error">{activeResponse.error}</p>
-              <button type="button" onClick={() => setRetry((previous) => previous + 1)}>Yeniden dene</button>
-            </div>}
             {comparison && !comparison.comparable && <p className="planning-dialog__note">
               Ölçü farkı gösterilemiyor. {(comparison.reason && comparisonReasonNames[comparison.reason]) || "Eşdeğerlik doğrulanamadı."}
             </p>}
@@ -395,6 +204,7 @@ export function ComparisonDialog({ runs, candidate, onPreview, close }: {
             {comparison?.comparable && <p className="planning-dialog__hint">
               Fark, aday ölçüden temel ölçü çıkarılarak gösterilir.
               {(comparison.distance_delta_percent == null || comparison.duration_delta_percent == null) && " Temel ölçü sıfır olduğunda yüzdelik fark gösterilmez."}
+              {" "}Maliyet farkı tahmindir: ölçülmüş tüketime değil, planlanan yol mesafesine ve aynı yakıt varsayımına dayanır.
             </p>}
             {comparison && (
               <dl className="run-assignment-changes">
@@ -430,7 +240,12 @@ function stopTime(value: number) {
   return seconds ? `${clock(value)}:${String(seconds).padStart(2, "0")}` : clock(value);
 }
 
-export function RouteInspector({ route, index, deliveries, depots = [], dataDate, assistant, onStop, close }: {
+function Meter({ ratio }: { ratio: number | null }) {
+  if (ratio == null) return null;
+  return <span className="run-meter" aria-hidden="true"><i style={{ width: `${Math.min(Math.max(ratio, 0), 1) * 100}%` }} /></span>;
+}
+
+export function RouteInspector({ route, index, deliveries, depots = [], dataDate, assistant, onStop, onFit, close }: {
   route: RunRoute;
   index: number;
   deliveries: readonly Pick<Delivery, "id" | "name" | "source">[];
@@ -439,9 +254,12 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
   /** Assistant button and inline panel, supplied by the workspace. */
   assistant?: ReactNode;
   onStop: (deliveryId: string) => void;
+  /** Fits the map to this route. */
+  onFit?: () => void;
   close: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const hintId = useId();
   useLayoutEffect(() => {
     if (window.matchMedia("(width >= 64rem)").matches) heading.current?.focus();
   }, [route.vehicle_id]);
@@ -450,15 +268,22 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
     const depot = depots.find((entry) => entry.id === id);
     return depot ? <>{depot.name}<br /><span className="run-id">{id}</span></> : <span className="run-id">{id}</span>;
   };
+  const loadRatio = routeLoadUtilization(route);
+  const workRatio = routeWorkUtilization(route);
+  const hasSchedule = route.departure_seconds != null && route.return_seconds != null;
 
-  const metrics = [
+  const metrics: [string, ReactNode][] = [
+    ...(hasSchedule ? [["Çıkış / dönüş", `${stopTime(route.departure_seconds!)} → ${stopTime(route.return_seconds!)}`] as [string, ReactNode]] : []),
     ["Plan mesafesi", formatDistance(route.distance_m)],
-    ["Toplam plan süresi", formatDuration(route.duration_seconds)],
     ["Sürüş süresi", formatDuration(route.travel_seconds)],
     ["Hizmet süresi", formatDuration(route.service_seconds)],
-    ["Yük / kapasite", `${raw(route.load_units)} / ${raw(route.capacity_units)} birim`],
-    ["Tahmini yakıt", raw(route.fuel_litres, "L")],
-    ["Tahmini yakıt maliyeti", route.fuel_cost_try == null ? "Veri yok" : fuelCostFormat.format(route.fuel_cost_try)],
+    ["Bekleme süresi", route.waiting_seconds == null ? "Veri yok" : formatDuration(route.waiting_seconds)],
+    ["Toplam plan süresi", route.work_limit_seconds ?
+      `${formatDuration(route.duration_seconds)} / ${formatDuration(route.work_limit_seconds)} sınır` : formatDuration(route.duration_seconds)],
+    ["Çalışma kullanımı", <><span>{formatRatio(workRatio)}</span><Meter ratio={workRatio} /></>],
+    ["Yük / kapasite", <><span>{raw(route.load_units)} / {raw(route.capacity_units)} birim · {formatRatio(loadRatio)}</span><Meter ratio={loadRatio} /></>],
+    ["Yakıt (Tahmini)", route.fuel_litres == null ? "Veri yok" : raw(route.fuel_litres, "L")],
+    ["Yakıt maliyeti (Tahmini)", route.fuel_cost_try == null ? "Veri yok" : tryFormat.format(route.fuel_cost_try)],
   ];
 
   return (
@@ -471,6 +296,8 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
         <div className="run-route-context">
           <span className="run-route-stroke" style={{ backgroundColor: routeColor(index) }} aria-hidden="true" />
           <strong>Araç <span className="run-id">{route.vehicle_id}</span></strong>
+          {onFit && <button className="small-action run-route-fit" type="button" disabled={!route.geometry}
+            aria-describedby={hintId} onClick={onFit}>Rotaya sığdır</button>}
         </div>
         {assistant}
         <dl className="run-route-metrics">
@@ -478,11 +305,11 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
           <div><dt>Bitiş deposu</dt><dd>{depotLabel(route.end_depot_id)}</dd></div>
           {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
-        <p className="planning-dialog__hint">
+        <p className="planning-dialog__hint" id={hintId}>
           {route.geometry
             ? `Geometri yol ağından alındı${dataDate ? ` · ${dateLabel(dataDate)}` : ""}.`
             : "Yol geometrisi kullanılamıyor. Mesafe, süre ve durak sırası çalışma sonucundan alınır."}
-          {" "}Trafik kullanılmadı.
+          {" "}Trafik kullanılmadı. Yakıt ölçülmemiş bir tahmindir.
         </p>
         <section className="run-stop-list" aria-label="Sıralı duraklar">
           <h3>Durak sırası</h3>

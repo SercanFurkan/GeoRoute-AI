@@ -3,7 +3,6 @@ import type { FeatureCollection, LineString, Point } from "geojson";
 import {
   LngLatBounds,
   Map,
-  Marker,
   Popup,
   ScaleControl,
   setWorkerUrl,
@@ -28,6 +27,8 @@ export interface MapPoint {
   order?: number;
   routeColor?: string;
   unassigned?: boolean;
+  /** Route the stop belongs to. Optional; lets the map dim stops of inactive routes and fit a route's stops. */
+  routeId?: string;
 }
 
 export interface MapRoute {
@@ -48,6 +49,10 @@ interface MapWorkspaceProps {
   onSelectPoint?: (point: MapPoint) => void;
   onSelectRoute?: (routeId: string) => void;
   focusRequest?: { pointId: string; serial: number; kind?: MapPoint["kind"] } | null;
+  /** Fits the camera to these routes (geometry, else their stop points) whenever `serial` changes. */
+  fitRequest?: { routeIds: string[]; serial: number } | null;
+  /** Persistent status line in the map footer, for example routes without road geometry. */
+  routeNotice?: string;
   /** Rendered over the lower part of the map surface, for example a selection summary. */
   overlay?: ReactNode;
 }
@@ -60,6 +65,7 @@ const localStyleUrl = "/basemap/style.json";
 const styleUrl = import.meta.env.VITE_MAP_STYLE_URL?.trim() || localStyleUrl;
 const pointSource = "georoute-planning-points";
 const routeSource = "georoute-planning-routes";
+const anchorSource = "georoute-planning-route-anchors";
 const pointLayers = ["georoute-delivery", "georoute-unassigned", "georoute-depot"];
 const routeLayers = ["georoute-route-path", "georoute-schematic-path"];
 const emptyPoints: readonly MapPoint[] = [];
@@ -75,8 +81,15 @@ const cooperativeHints = {
 };
 const zoomFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
 
+// A route that is not selected, while another one is, stays at 3:1 or better against the
+// basemap fills (measured for the six route/0x colours on land, green and water).
+const inactiveRouteOpacity = 0.75;
+const listPathHint = "Liste görünümü kullanılabilir.";
+
 type MapState = "loading" | "available" | "unavailable";
 type Basemap = "loading" | "configured" | "failed";
+type LayerKey = "deliveries" | "depots" | "routes" | "numbers" | "unassigned";
+type LayerState = Record<LayerKey, boolean>;
 
 const basemapText: Record<Basemap, string> = {
   loading: "Altlık yükleniyor",
@@ -84,30 +97,110 @@ const basemapText: Record<Basemap, string> = {
   failed: "Altlık yüklenemedi",
 };
 
+const layerOptions: { key: LayerKey; label: string }[] = [
+  { key: "deliveries", label: "Teslimatlar" },
+  { key: "depots", label: "Depolar" },
+  { key: "routes", label: "Rotalar" },
+  { key: "numbers", label: "Durak numaraları" },
+  { key: "unassigned", label: "Atanamayan teslimatlar" },
+];
+const allLayersVisible: LayerState = { deliveries: true, depots: true, routes: true, numbers: true, unassigned: true };
+
+// Style layer ids by the layer-control entry that owns them. Rings follow the point groups by filter.
+const layerIds: Record<LayerKey, string[]> = {
+  deliveries: ["georoute-delivery"],
+  depots: ["georoute-depot", "georoute-depot-label"],
+  routes: [
+    "georoute-route-casing", "georoute-route-path", "georoute-schematic-path", "georoute-route-label",
+    "georoute-route-label-selected", "georoute-route-anchor", "georoute-route-anchor-selected",
+  ],
+  numbers: ["georoute-stop-number", "georoute-stop-number-selected"],
+  unassigned: ["georoute-unassigned"],
+};
+
 function pointKey({ kind, id }: PointIdentity) {
   return `${kind}:${id}`;
 }
 
-function pointsGeoJson(points: readonly MapPoint[], selected: MapPoint | null): FeatureCollection<Point> {
+function pointGroup(point: MapPoint) {
+  return point.kind === "depot" ? "depot" : point.unassigned ? "unassigned" : "delivery";
+}
+
+const stopImagePrefix = "georoute-stop:";
+const depotLabelPrefix = "georoute-depot-label:";
+
+function stopImageKey(order: number, color: string) {
+  return `${stopImagePrefix}${order}:${color}`;
+}
+
+function pointsGeoJson(
+  points: readonly MapPoint[],
+  selected: MapPoint | null,
+  selectedRoute: string | null,
+): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
-    features: points.map((point) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [point.longitude, point.latitude] },
-      properties: {
-        key: pointKey(point),
-        kind: point.kind,
-        selected: point === selected,
-        color: point.routeColor && point.order ? point.routeColor : null,
-        unassigned: Boolean(point.unassigned),
-      },
-    })),
+    features: points.map((point) => {
+      const numbered = point.order !== undefined && point.kind === "delivery" && !point.unassigned;
+      return {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [point.longitude, point.latitude] },
+        properties: {
+          key: pointKey(point),
+          kind: point.kind,
+          group: pointGroup(point),
+          selected: point === selected,
+          color: point.routeColor && point.order ? point.routeColor : null,
+          unassigned: Boolean(point.unassigned),
+          // Only stops that are known to belong to another route fade while a route is selected.
+          inactive: Boolean(selectedRoute && numbered && point.routeId && point.routeId !== selectedRoute),
+          order: point.order ?? 0,
+          ...(numbered ? { stopImage: stopImageKey(point.order as number, point.routeColor ?? "#0d574a") } : {}),
+          ...(point.kind === "depot" ? { labelImage: `${depotLabelPrefix}${point.name}` } : {}),
+        },
+      };
+    }),
   };
+}
+
+function routeShortText(route: MapRoute) {
+  return `R${Number(route.name.match(/\d+/)?.[0] ?? 0)}`;
 }
 
 function routeLabelKey(route: MapRoute, long: boolean) {
   const number = route.name.match(/\d+/)?.[0] ?? route.name;
   return `georoute-route-label:${long ? route.name : `R${Number(number)}`}:${route.color}`;
+}
+
+function textImage(
+  text: string,
+  { size, height, weight = 600, fill, ink, border, pad = 7 }:
+    { size: number; height: number; weight?: number; fill: string; ink: string; border?: string; pad?: number },
+) {
+  const scale = 2;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const font = `${weight} ${size}px "IBM Plex Sans", system-ui, sans-serif`;
+  context.font = font;
+  const width = Math.max(height, Math.ceil(context.measureText(text).width) + pad * 2);
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  context.scale(scale, scale);
+  context.font = font;
+  context.fillStyle = border ?? "#ffffff";
+  context.beginPath();
+  context.roundRect(0, 0, width, height, Math.min(4, height / 2));
+  context.fill();
+  context.fillStyle = fill;
+  context.beginPath();
+  context.roundRect(1.5, 1.5, width - 3, height - 3, Math.min(3, height / 2));
+  context.fill();
+  context.fillStyle = ink;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(text, width / 2, height / 2 + 0.5);
+  return { data: context.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: scale };
 }
 
 // Route numbers are drawn as small images because the local basemap style has no glyph source.
@@ -117,32 +210,40 @@ function ensureRouteLabels(map: Map, routes: readonly MapRoute[]) {
     for (const long of [false, true]) {
       const key = routeLabelKey(route, long);
       if (map.hasImage(key)) continue;
-      const text = long ? route.name : `R${Number(route.name.match(/\d+/)?.[0] ?? 0)}`;
-      const scale = 2;
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      const font = `600 ${long ? 13 : 11}px "IBM Plex Sans", system-ui, sans-serif`;
-      context.font = font;
-      const width = Math.ceil(context.measureText(text).width) + 14;
-      const height = long ? 22 : 18;
-      canvas.width = width * scale;
-      canvas.height = height * scale;
-      context.scale(scale, scale);
-      context.font = font;
-      context.fillStyle = "#ffffff";
-      context.beginPath();
-      context.roundRect(0, 0, width, height, 4);
-      context.fill();
-      context.fillStyle = route.color;
-      context.beginPath();
-      context.roundRect(1.5, 1.5, width - 3, height - 3, 3);
-      context.fill();
-      context.fillStyle = "#ffffff";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText(text, width / 2, height / 2 + 0.5);
-      map.addImage(key, context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale });
+      const image = textImage(long ? route.name : routeShortText(route), {
+        size: long ? 13 : 11,
+        height: long ? 22 : 18,
+        fill: route.color,
+        ink: "#ffffff",
+        border: "#ffffff",
+        pad: 7,
+      });
+      if (image) map.addImage(key, image.data, { pixelRatio: image.pixelRatio });
+    }
+  }
+}
+
+// Stop numbers and depot names are generated on demand, so no marker element exists per point.
+function addMissingImage(map: Map, id: string) {
+  if (map.hasImage(id)) return;
+  const stop = id.startsWith(stopImagePrefix) ? /^georoute-stop:(\d+):(.+)$/.exec(id) : null;
+  const image = stop
+    ? textImage(stop[1], { size: 10, height: 18, fill: stop[2], ink: "#ffffff", border: "#ffffff", pad: 5 })
+    : id.startsWith(depotLabelPrefix)
+      ? textImage(
+        id.slice(depotLabelPrefix.length).replace(/^(.{26}).+$/, "$1…"),
+        { size: 11, height: 20, weight: 600, fill: "#ffffff", ink: "#182821", border: "#182821", pad: 6 },
+      )
+      : null;
+  if (image) map.addImage(id, image.data, { pixelRatio: image.pixelRatio });
+}
+
+// Images are added before the data that names them. The styleimagemissing handler is only a safety net.
+function ensurePointImages(map: Map, points: readonly MapPoint[]) {
+  for (const point of points) {
+    if (point.kind === "depot") addMissingImage(map, `${depotLabelPrefix}${point.name}`);
+    else if (point.order !== undefined && !point.unassigned) {
+      addMissingImage(map, stopImageKey(point.order, point.routeColor ?? "#0d574a"));
     }
   }
 }
@@ -150,7 +251,7 @@ function ensureRouteLabels(map: Map, routes: readonly MapRoute[]) {
 function routesGeoJson(routes: readonly MapRoute[], selected: string | null): FeatureCollection<LineString> {
   return {
     type: "FeatureCollection",
-    features: routes.map((route) => ({
+    features: routes.map((route, index) => ({
       type: "Feature",
       geometry: route.geometry,
       properties: {
@@ -158,11 +259,83 @@ function routesGeoJson(routes: readonly MapRoute[], selected: string | null): Fe
         color: route.color,
         schematic: route.source === "schematic",
         selected: route.id === selected,
+        dim: Boolean(selected) && route.id !== selected,
+        index,
         shortLabel: routeLabelKey(route, false),
         longLabel: routeLabelKey(route, true),
       },
     })),
   };
+}
+
+const metersPerDegreeLat = 110_540;
+const metersPerDegreeLng = 111_320 * Math.cos((ankara[1] * Math.PI) / 180);
+const anchorCandidates = 28;
+
+// One label position per route, taken from the geometry. Candidates are spread along the route and
+// the one farthest from stops and from earlier routes' labels wins, so shared corridors and stop
+// numbers do not hide it. These labels are placed first and may overlap, so every route keeps one.
+function routeAnchorsGeoJson(
+  routes: readonly MapRoute[],
+  points: readonly MapPoint[],
+  selected: string | null,
+): FeatureCollection<Point> {
+  // Depots weigh 2.5 times more: their name label extends well beside the square.
+  const stops = points.map((point) => [
+    point.longitude * metersPerDegreeLng,
+    point.latitude * metersPerDegreeLat,
+    point.kind === "depot" ? 0.4 : 1,
+  ]);
+  const chosen: number[][] = [];
+  const features: FeatureCollection<Point>["features"] = [];
+  routes.forEach((route, index) => {
+    const line = route.geometry.coordinates;
+    if (line.length < 2) return;
+    const metric = line.map(([longitude, latitude]) => [longitude * metersPerDegreeLng, latitude * metersPerDegreeLat]);
+    const cumulative = [0];
+    for (let step = 1; step < metric.length; step++) {
+      cumulative.push(cumulative[step - 1] + Math.hypot(metric[step][0] - metric[step - 1][0], metric[step][1] - metric[step - 1][1]));
+    }
+    const length = cumulative[cumulative.length - 1];
+    if (!(length > 0)) return;
+    let best: { score: number; coordinates: [number, number]; metric: number[] } | undefined;
+    let segment = 1;
+    for (let candidate = 3; candidate <= anchorCandidates - 4; candidate++) {
+      const fraction = (candidate + 0.5) / anchorCandidates;
+      const distance = fraction * length;
+      while (segment < cumulative.length - 1 && cumulative[segment] < distance) segment++;
+      const span = cumulative[segment] - cumulative[segment - 1] || 1;
+      const t = Math.min(1, Math.max(0, (distance - cumulative[segment - 1]) / span));
+      const here = [
+        metric[segment - 1][0] + (metric[segment][0] - metric[segment - 1][0]) * t,
+        metric[segment - 1][1] + (metric[segment][1] - metric[segment - 1][1]) * t,
+      ];
+      let nearestStop = Number.POSITIVE_INFINITY;
+      for (const stop of stops) nearestStop = Math.min(nearestStop, Math.hypot(stop[0] - here[0], stop[1] - here[1]) * stop[2]);
+      let nearestAnchor = Number.POSITIVE_INFINITY;
+      for (const other of chosen) nearestAnchor = Math.min(nearestAnchor, Math.hypot(other[0] - here[0], other[1] - here[1]));
+      const score = Math.min(nearestAnchor, nearestStop) - Math.abs(fraction - 0.5) * 100;
+      if (!best || score > best.score) {
+        const [a, b] = [line[segment - 1], line[segment]];
+        best = { score, metric: here, coordinates: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] };
+      }
+    }
+    if (!best) return;
+    chosen.push(best.metric);
+    features.push({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: best.coordinates },
+      properties: {
+        route: route.id,
+        selected: route.id === selected,
+        dim: Boolean(selected) && route.id !== selected,
+        index,
+        shortLabel: routeLabelKey(route, false),
+        longLabel: routeLabelKey(route, true),
+      },
+    });
+  });
+  return { type: "FeatureCollection", features };
 }
 
 function addPlanningLayers(map: Map, container: HTMLElement) {
@@ -172,9 +345,14 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
   const base = tokens.getPropertyValue("--color-base").trim();
   const selected: ExpressionSpecification = ["boolean", ["get", "selected"], false];
   const hovered: ExpressionSpecification = ["boolean", ["feature-state", "hovered"], false];
+  const dim: ExpressionSpecification = ["boolean", ["get", "dim"], false];
+  const inactive: ExpressionSpecification = ["boolean", ["get", "inactive"], false];
+  // Hovered routes come back to full strength, selected ones are never dimmed.
+  const routeOpacity: ExpressionSpecification = ["case", hovered, 1, dim, inactiveRouteOpacity, 1];
 
   map.addSource(routeSource, { type: "geojson", data: routesGeoJson(emptyRoutes, null), promoteId: "key" });
-  map.addSource(pointSource, { type: "geojson", data: pointsGeoJson(emptyPoints, null), promoteId: "key" });
+  map.addSource(anchorSource, { type: "geojson", data: routeAnchorsGeoJson(emptyRoutes, emptyPoints, null) });
+  map.addSource(pointSource, { type: "geojson", data: pointsGeoJson(emptyPoints, null, null), promoteId: "key" });
 
   map.addLayer({
     id: "georoute-route-casing",
@@ -184,6 +362,7 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
     paint: {
       "line-color": base,
       "line-width": ["case", selected, 9, hovered, 8, 6],
+      "line-opacity": routeOpacity,
     },
   });
 
@@ -197,12 +376,15 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
       paint: {
         "line-color": ["get", "color"],
         "line-width": ["case", selected, 5, hovered, 4, 3],
+        "line-opacity": routeOpacity,
         ...(index === 1 ? { "line-dasharray": [2, 2] } : {}),
       },
     });
   });
 
-  const labelLayout = {
+  // Repeating labels along the line. They are optional: a collision with a stop number or another
+  // label drops them. The anchor labels above guarantee one label per route.
+  const lineLabel = {
     "symbol-placement": "line" as const,
     "icon-rotation-alignment": "viewport" as const,
     "icon-allow-overlap": false,
@@ -213,16 +395,18 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
     type: "symbol",
     source: routeSource,
     filter: ["!", selected],
-    layout: { ...labelLayout, "icon-image": ["get", "shortLabel"], "symbol-spacing": 320 },
+    layout: { ...lineLabel, "icon-image": ["get", "shortLabel"], "symbol-spacing": 320, "symbol-sort-key": ["get", "index"] },
+    paint: { "icon-opacity": ["case", dim, inactiveRouteOpacity, 1] },
   });
   map.addLayer({
     id: "georoute-route-label-selected",
     type: "symbol",
     source: routeSource,
     filter: selected,
-    layout: { ...labelLayout, "icon-image": ["get", "longLabel"], "symbol-spacing": 220, "symbol-sort-key": 0 },
+    layout: { ...lineLabel, "icon-image": ["get", "longLabel"], "symbol-spacing": 220 },
   });
 
+  // Hover ring: thin, no fill. Selection ring: thicker, white halo. Inactive: faded.
   map.addLayer({
     id: "georoute-point-selection",
     type: "circle",
@@ -230,9 +414,31 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
     filter: ["==", ["get", "selected"], true],
     paint: {
       "circle-color": base,
-      "circle-radius": 12,
+      "circle-radius": 13,
       "circle-stroke-color": ink,
-      "circle-stroke-width": 2,
+      "circle-stroke-width": 2.5,
+    },
+  });
+  // Circles are not part of label collision. A transparent symbol on every point puts the points
+  // into it, so optional route labels placed along the line avoid stops and unassigned markers.
+  map.addImage("georoute-point-footprint", { width: 1, height: 1, data: new Uint8Array(4) }, { pixelRatio: 1 / 16 });
+  map.addLayer({
+    id: "georoute-point-footprint",
+    type: "symbol",
+    source: pointSource,
+    layout: { "icon-image": "georoute-point-footprint", "icon-allow-overlap": true },
+  });
+  map.addLayer({
+    id: "georoute-point-hover",
+    type: "circle",
+    source: pointSource,
+    paint: {
+      "circle-color": base,
+      "circle-opacity": 0,
+      "circle-radius": 11,
+      "circle-stroke-color": ink,
+      "circle-stroke-width": 1.5,
+      "circle-stroke-opacity": ["case", hovered, 0.85, 0],
     },
   });
 
@@ -248,6 +454,8 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
       "circle-radius": ["case", selected, 7, hovered, 7, 5.5],
       "circle-stroke-color": base,
       "circle-stroke-width": 2,
+      "circle-opacity": ["case", inactive, 0.55, 1],
+      "circle-stroke-opacity": ["case", inactive, 0.55, 1],
     },
   });
 
@@ -311,6 +519,81 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
       "icon-ignore-placement": true,
     },
   });
+
+  // Stop numbers. Lower numbers win a collision, the selected stop is drawn last and always shown.
+  const hasStopImage: ExpressionSpecification = ["has", "stopImage"];
+  const stopNumber = {
+    "icon-image": ["get", "stopImage"] as ExpressionSpecification,
+    "icon-padding": 1,
+  };
+  map.addLayer({
+    id: "georoute-stop-number",
+    type: "symbol",
+    source: pointSource,
+    filter: ["all", hasStopImage, ["!", selected]],
+    layout: { ...stopNumber, "icon-allow-overlap": false, "symbol-sort-key": ["get", "order"] },
+    paint: { "icon-opacity": ["case", inactive, 0.55, 1] },
+  });
+
+  // Depot names, as images because the style has no glyphs.
+  map.addLayer({
+    id: "georoute-depot-label",
+    type: "symbol",
+    source: pointSource,
+    filter: ["==", ["get", "kind"], "depot"],
+    layout: {
+      "icon-image": ["get", "labelImage"],
+      "icon-anchor": "left",
+      "icon-offset": [14, 0],
+      "icon-allow-overlap": false,
+      "icon-padding": 2,
+    },
+  });
+
+  // Route labels above stop numbers: they are placed first, so a number that would sit under one yields.
+  const anchorLayout = { "icon-allow-overlap": true, "icon-rotation-alignment": "viewport" as const };
+  map.addLayer({
+    id: "georoute-route-anchor",
+    type: "symbol",
+    source: anchorSource,
+    filter: ["!", selected],
+    layout: { ...anchorLayout, "icon-image": ["get", "shortLabel"], "symbol-sort-key": ["get", "index"] },
+    paint: { "icon-opacity": ["case", dim, inactiveRouteOpacity, 1] },
+  });
+  map.addLayer({
+    id: "georoute-route-anchor-selected",
+    type: "symbol",
+    source: anchorSource,
+    filter: selected,
+    layout: { ...anchorLayout, "icon-image": ["get", "longLabel"] },
+  });
+  map.addLayer({
+    id: "georoute-stop-number-selected",
+    type: "symbol",
+    source: pointSource,
+    filter: ["all", hasStopImage, selected],
+    layout: { ...stopNumber, "icon-allow-overlap": true, "icon-size": 1.25 },
+  });
+}
+
+function applyLayerState(map: Map, layers: LayerState) {
+  const visible: Record<LayerKey, boolean> = { ...layers, numbers: layers.numbers && layers.deliveries };
+  for (const key of Object.keys(layerIds) as LayerKey[]) {
+    for (const id of layerIds[key]) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible[key] ? "visible" : "none");
+    }
+  }
+  const groups = [
+    layers.deliveries && "delivery",
+    layers.unassigned && "unassigned",
+    layers.depots && "depot",
+  ].filter(Boolean);
+  const inGroup: ExpressionSpecification = ["in", ["get", "group"], ["literal", groups]];
+  if (map.getLayer("georoute-point-selection")) {
+    map.setFilter("georoute-point-selection", ["all", ["==", ["get", "selected"], true], inGroup]);
+  }
+  if (map.getLayer("georoute-point-hover")) map.setFilter("georoute-point-hover", inGroup);
+  if (map.getLayer("georoute-point-footprint")) map.setFilter("georoute-point-footprint", inGroup);
 }
 
 function pointHit(map: Map, event: MapMouseEvent): MapGeoJSONFeature | undefined {
@@ -350,6 +633,33 @@ function useCoarsePointer() {
   return coarse;
 }
 
+// Bounds of the routes' geometry. Without geometry, their stop points: matched by route id, or by
+// route colour for points that carry no id.
+function fitBounds(targetRoutes: readonly MapRoute[], ids: ReadonlySet<string>, points: readonly MapPoint[]) {
+  const bounds = new LngLatBounds();
+  for (const { geometry } of targetRoutes) {
+    for (const [longitude, latitude] of geometry.coordinates) bounds.extend([longitude, latitude]);
+  }
+  if (bounds.isEmpty()) {
+    const colors = new Set(targetRoutes.map((route) => route.color));
+    for (const point of points) {
+      if (point.kind !== "delivery" || point.order === undefined) continue;
+      if (point.routeId ? ids.has(point.routeId) : point.routeColor && colors.has(point.routeColor)) {
+        bounds.extend([point.longitude, point.latitude]);
+      }
+    }
+  }
+  return bounds;
+}
+
+function moveCamera(map: Map, bounds: LngLatBounds) {
+  if (bounds.isEmpty()) return false;
+  const wide = map.getContainer().clientWidth >= 640;
+  // Instant, so it never conflicts with reduced-motion preferences.
+  map.fitBounds(bounds, { padding: { top: 40, right: wide ? 148 : 48, bottom: 46, left: 40 }, maxZoom: 14, duration: 0 });
+  return true;
+}
+
 export function MapWorkspace({
   points = emptyPoints,
   routes = emptyRoutes,
@@ -358,30 +668,48 @@ export function MapWorkspace({
   onSelectPoint,
   onSelectRoute,
   focusRequest,
+  fitRequest,
+  routeNotice,
   overlay,
 }: MapWorkspaceProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const layersButtonRef = useRef<HTMLButtonElement>(null);
   const mapRef = useRef<Map | null>(null);
   const appliedFocus = useRef<number | null>(null);
+  const appliedFit = useRef<number | null>(null);
   const [mapState, setMapState] = useState<MapState>("loading");
   const [basemap, setBasemap] = useState<Basemap>("loading");
   const [basemapDate, setBasemapDate] = useState<string>();
   const [camera, setCamera] = useState({ longitude: ankara[0], latitude: ankara[1], zoom: initialZoom });
+  const [layers, setLayers] = useState<LayerState>(allLayersVisible);
+  const [layersOpen, setLayersOpen] = useState(false);
   const pointIndex = useMemo(() => new globalThis.Map(points.map((point) => [pointKey(point), point])), [points]);
   const routeIndex = useMemo(() => new globalThis.Map(routes.map((route) => [route.id, route])), [routes]);
   const activePoint = typeof selectedPoint === "string"
     ? pointIndex.get(selectedPoint) ?? points.find((point) => point.id === selectedPoint) ?? null
     : selectedPoint && pointIndex.get(pointKey(selectedPoint)) || null;
-  const activeRoute = selectedRoute && routeIndex.get(selectedRoute);
-  const pointsData = useMemo(() => pointsGeoJson(points, activePoint), [points, activePoint]);
-  const routesData = useMemo(() => routesGeoJson(routes, selectedRoute), [routes, selectedRoute]);
+  const activeRoute = selectedRoute ? routeIndex.get(selectedRoute) ?? null : null;
+  const activeRouteId = activeRoute?.id ?? null;
+  const pointsData = useMemo(() => pointsGeoJson(points, activePoint, activeRouteId), [points, activePoint, activeRouteId]);
+  const routesData = useMemo(() => routesGeoJson(routes, activeRouteId), [routes, activeRouteId]);
+  const anchorsData = useMemo(() => routeAnchorsGeoJson(routes, points, activeRouteId), [routes, points, activeRouteId]);
 
-  const refreshOverlays = useEffectEvent((map: Map) => {
+  // Data reaches the map only through setData on the three sources. Nothing is created per feature.
+  const refreshPoints = useEffectEvent((map: Map) => {
+    map.getContainer().dataset.mapReady = "false";
+    ensurePointImages(map, points);
+    map.getSource<GeoJSONSource>(pointSource)?.setData(pointsData);
+  });
+
+  const refreshRoutes = useEffectEvent((map: Map) => {
     map.getContainer().dataset.mapReady = "false";
     ensureRouteLabels(map, routes);
-    map.getSource<GeoJSONSource>(pointSource)?.setData(pointsData);
     map.getSource<GeoJSONSource>(routeSource)?.setData(routesData);
+    map.getSource<GeoJSONSource>(anchorSource)?.setData(anchorsData);
   });
+
+  const applyLayers = useEffectEvent((map: Map) => applyLayerState(map, layers));
 
   const getHit = useEffectEvent((map: Map, event: MapMouseEvent) => {
     const feature = (onSelectPoint && pointHit(map, event)) || (onSelectRoute && routeHit(map, event));
@@ -473,6 +801,7 @@ export function MapWorkspace({
     map.on("idle", () => setReady(true));
     map.on("movestart", () => setReady(false));
     map.on("sourcedataloading", () => setReady(false));
+    map.on("styleimagemissing", (event) => addMissingImage(map, event.id));
 
     let styleReady = false;
     const styleDeadline = window.setTimeout(useOfflineStyle, 8_000);
@@ -488,14 +817,16 @@ export function MapWorkspace({
         setBasemapDate(date.split("-").reverse().join("."));
       }
       addPlanningLayers(map, container);
-      refreshOverlays(map);
+      refreshPoints(map);
+      refreshRoutes(map);
+      applyLayers(map);
       setMapState("available");
       if (!fallback) setBasemap("configured");
     });
     let disposed = false;
     map.on("error", (event) => {
       const sourceId = "sourceId" in event && typeof event.sourceId === "string" ? event.sourceId : null;
-      if (sourceId === pointSource || sourceId === routeSource) return;
+      if (sourceId === pointSource || sourceId === routeSource || sourceId === anchorSource) return;
       // Only style loading and basemap source failures switch to the offline fallback.
       if (styleReady && !sourceId) return;
       // Validation can emit an error while MapLibre is still installing the current style.
@@ -544,39 +875,18 @@ export function MapWorkspace({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map) refreshOverlays(map);
-  }, [pointsData, routesData]);
+    if (map) refreshPoints(map);
+  }, [pointsData]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || mapState !== "available") return;
-    const badges = points.flatMap((point) => {
-      if (point.order === undefined) return [];
-      const element = document.createElement("span");
-      element.className = "map-stop-order";
-      element.style.backgroundColor = point.routeColor ?? "#0d574a";
-      element.textContent = String(point.order);
-      element.setAttribute("aria-hidden", "true");
-      const marker = new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(map);
-      return [{ element, marker, order: point.order, longitude: point.longitude, latitude: point.latitude }];
-    }).sort((left, right) => left.order - right.order);
-    // Numbers that would overlap a lower-numbered badge are hidden. The list keeps the full order.
-    const declutter = () => {
-      const shown: { x: number; y: number }[] = [];
-      for (const badge of badges) {
-        const { x, y } = map.project([badge.longitude, badge.latitude]);
-        const overlaps = shown.some((other) => Math.hypot(other.x - x, other.y - y) < 19);
-        badge.element.style.visibility = overlaps ? "hidden" : "";
-        if (!overlaps) shown.push({ x, y });
-      }
-    };
-    declutter();
-    map.on("move", declutter);
-    return () => {
-      map.off("move", declutter);
-      badges.forEach(({ marker }) => marker.remove());
-    };
-  }, [mapState, points]);
+    if (map) refreshRoutes(map);
+  }, [routesData, anchorsData]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && mapState === "available") applyLayers(map);
+  }, [layers, mapState]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -593,6 +903,17 @@ export function MapWorkspace({
     });
   }, [focusRequest, mapState, pointIndex, points]);
 
+  // The request stays pending until it finds something to fit, for example while geometry loads.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mapState !== "available" || !fitRequest || appliedFit.current === fitRequest.serial) return;
+    const ids = new Set(fitRequest.routeIds);
+    map.resize();
+    if (moveCamera(map, fitBounds(routes.filter((route) => ids.has(route.id)), ids, points))) {
+      appliedFit.current = fitRequest.serial;
+    }
+  }, [fitRequest, mapState, routes, points]);
+
   function changeZoom(step: number) {
     const map = mapRef.current;
     if (map) map.jumpTo({ zoom: map.getZoom() + step });
@@ -606,19 +927,30 @@ export function MapWorkspace({
     const map = mapRef.current;
     if (!map) return;
     const bounds = new LngLatBounds();
-    const matchingRoute = routes.find((route) => route.id === selectedRoute);
-    const visibleRoutes = matchingRoute ? [matchingRoute] : routes;
-    if (visibleRoutes.length) {
-      for (const { geometry } of visibleRoutes) {
+    if (routes.length && layers.routes) {
+      for (const { geometry } of routes) {
         for (const [longitude, latitude] of geometry.coordinates) bounds.extend([longitude, latitude]);
       }
-    } else {
-      for (const { longitude, latitude } of points) bounds.extend([longitude, latitude]);
     }
-    if (!bounds.isEmpty()) {
-      const wide = map.getContainer().clientWidth >= 640;
-      map.fitBounds(bounds, { padding: { top: 40, right: wide ? 148 : 48, bottom: 46, left: 40 }, maxZoom: 14, duration: 0 });
+    if (bounds.isEmpty()) {
+      for (const point of points) {
+        const shown = point.kind === "depot" ? layers.depots : point.unassigned ? layers.unassigned : layers.deliveries;
+        if (shown) bounds.extend([point.longitude, point.latitude]);
+      }
     }
+    moveCamera(map, bounds);
+  }
+
+  function fitSelectedRoute() {
+    const map = mapRef.current;
+    if (map && activeRoute) moveCamera(map, fitBounds([activeRoute], new Set([activeRoute.id]), points));
+  }
+
+  function closeLayers(event: { key: string }) {
+    if (event.key !== "Escape" || !layersOpen) return;
+    const inside = controlsRef.current?.contains(document.activeElement);
+    setLayersOpen(false);
+    if (inside) layersButtonRef.current?.focus();
   }
 
   const touch = useCoarsePointer();
@@ -626,20 +958,40 @@ export function MapWorkspace({
   const latitude = `${coordinateFormat.format(Math.abs(camera.latitude))}° ${camera.latitude < 0 ? "G" : "K"}`;
   const longitude = `${coordinateFormat.format(Math.abs(camera.longitude))}° ${camera.longitude < 0 ? "B" : "D"}`;
   const showEmptyFallback = mapAvailable && basemap === "failed" && points.length === 0 && routes.length === 0;
+  const basemapFailure = mapAvailable && basemap === "failed" && !showEmptyFallback;
+  const hiddenLayers = layerOptions.filter(({ key }) => !layers[key]).length;
+  const unavailableText = `Harita görüntülenemiyor. ${listPathHint}`;
+  const basemapFailureText = `Harita altlığı yüklenemedi. ${listPathHint}`;
+  // One always-mounted live region: map availability, then the current selection.
+  const selectionText = activePoint
+    ? `${activePoint.kind === "depot" ? "Seçili depo" : "Seçili teslimat"}: ${activePoint.name}`
+    : activeRoute ? `Seçili rota: ${activeRoute.name}` : "";
+  const availabilityText = mapState === "loading"
+    ? "Harita hazırlanıyor"
+    : mapState === "unavailable"
+      ? unavailableText
+      : basemap === "failed" ? basemapFailureText : "Harita hazır";
+  const liveText = mapAvailable && selectionText
+    ? basemap === "failed" ? `${basemapFailureText} ${selectionText}` : selectionText
+    : availabilityText;
 
   return (
-    <section className="map-panel" aria-labelledby="map-title">
+    <section className="map-panel" aria-labelledby="map-title" onKeyDown={closeLayers}>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="map-status">
+        {liveText}
+      </p>
       <header className="map-panel-header">
         <h2 id="map-title">Harita</h2>
         {points.length > 0 && (
           <ul className="planning-map-legend" aria-label="Harita işaretleri">
-            {points.some((point) => point.kind === "delivery" && !point.unassigned) && <li data-marker="delivery">
+            {layers.deliveries && points.some((point) => point.kind === "delivery" && !point.unassigned) && <li data-marker="delivery">
               <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /></svg>Teslimat</li>}
-            {points.some((point) => point.kind === "depot") && <li data-marker="depot">
+            {layers.depots && points.some((point) => point.kind === "depot") && <li data-marker="depot">
               <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" /></svg>Depo</li>}
-            {points.some((point) => point.unassigned) && <li data-marker="unassigned">
+            {layers.unassigned && points.some((point) => point.unassigned) && <li data-marker="unassigned">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path className="outer" d="M8 .5 15.5 8 8 15.5.5 8Z" /><path className="inner" d="M8 3.5 12.5 8 8 12.5 3.5 8Z" />
                 <path className="mark" d="M7.25 5h1.5v4h-1.5ZM7.25 10h1.5v1.5h-1.5Z" /></svg>Atanamadı (uyarı)</li>}
+            {hiddenLayers > 0 && <li className="planning-map-hidden">{hiddenLayers} katman gizli</li>}
           </ul>
         )}
         <ul className="map-provenance" aria-label="Harita veri kaynakları">
@@ -654,7 +1006,7 @@ export function MapWorkspace({
       <div className="map-surface">
         <div ref={containerRef} className="map-canvas planning-map-canvas" />
         {mapAvailable && (
-          <div className="map-controls" role="group" aria-label="Harita denetimleri">
+          <div ref={controlsRef} className="map-controls" role="group" aria-label="Harita denetimleri">
             <button type="button" onClick={() => changeZoom(1)} aria-label="Yakınlaştır" title="Yakınlaştır"
               aria-disabled={camera.zoom >= maxZoom}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg>
@@ -669,6 +1021,24 @@ export function MapWorkspace({
             {(routes.length > 0 || points.length > 0) && <button className="reset-camera" type="button" onClick={fitVisible}>
               Görünüme sığdır
             </button>}
+            {activeRoute && <button className="reset-camera" type="button" onClick={fitSelectedRoute}>
+              Seçili rotaya sığdır
+            </button>}
+            <button ref={layersButtonRef} className="reset-camera map-layers-toggle" type="button"
+              aria-expanded={layersOpen} aria-controls="map-layers-panel" onClick={() => setLayersOpen((open) => !open)}>
+              Katmanlar
+            </button>
+            {layersOpen && (
+              <div className="map-layers-panel" id="map-layers-panel" role="group" aria-label="Harita katmanları">
+                {layerOptions.map(({ key, label }) => (
+                  <label key={key}>
+                    <input type="checkbox" checked={layers[key]}
+                      onChange={(event) => setLayers((current) => ({ ...current, [key]: event.target.checked }))} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -679,14 +1049,16 @@ export function MapWorkspace({
             {showEmptyFallback && <span className="map-crosshair" aria-hidden="true" />}
             <p>
               {mapState === "loading" && "Harita hazırlanıyor"}
-              {mapState === "unavailable" && "Harita görüntülenemiyor"}
-              {showEmptyFallback && "Harita altlığı yüklenemedi"}
+              {mapState === "unavailable" && unavailableText}
+              {showEmptyFallback && basemapFailureText}
             </p>
           </div>
         )}
       </div>
 
       <footer className="map-panel-footer">
+        {routeNotice && <p className="map-route-notice" data-testid="map-route-notice">{routeNotice}</p>}
+        {basemapFailure && <p className="map-route-notice" data-testid="map-basemap-notice">{basemapFailureText}</p>}
         {mapAvailable && (
           <p className="camera-position" data-testid="camera-position">
             <span>Merkez {latitude}, {longitude}</span>

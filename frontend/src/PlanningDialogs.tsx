@@ -64,7 +64,7 @@ function OperationError({ message }: { message: string }) {
   useLayoutEffect(() => {
     if (message) target.current?.focus();
   }, [message]);
-  return message ? <p ref={target} className="planning-dialog__error" role="alert" tabIndex={-1}>{message}</p> : null;
+  return <p ref={target} className="planning-dialog__error" role="alert" tabIndex={-1}>{message}</p>;
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -195,6 +195,26 @@ function validateResource(kind: ResourceKind, fields: Field[], values: Record<st
   return { body, errors };
 }
 
+const OPERATION_STATUS = {
+  save: "Kayıt kaydediliyor.", delete: "Kayıt siliniyor.", snap: "Yol ağında konum aranıyor.",
+  refresh: "Güncel plan yükleniyor.", read: "Dosya okunuyor.", preview: "Önizleme hazırlanıyor.", commit: "Teslimatlar aktarılıyor.",
+};
+
+function ReferenceList({ vehicles, depots }: { vehicles: Vehicle[]; depots: Depot[] }) {
+  const depotName = (id: string) => depots.find((depot) => depot.id === id)?.name ?? id;
+  return (
+    <ul className="planning-dialog__references">
+      {vehicles.map((vehicle) => (
+        <li key={vehicle.id}>
+          <strong>{vehicle.name}</strong> ({vehicle.id})
+          {vehicle.start_depot_id === vehicle.end_depot_id ? ` · başlangıç ve bitiş: ${depotName(vehicle.start_depot_id)}` :
+            ` · başlangıç: ${depotName(vehicle.start_depot_id)}, bitiş: ${depotName(vehicle.end_depot_id)}`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type SnapResult = { status: "snapped" | "unreachable"; point: [number, number] | null; data_date: string | null };
 
 export function ResourceDialog({ kind, record, workspace, close, onChanged }: ResourceDialogProps) {
@@ -254,6 +274,10 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
       setConflict("refresh");
       if (confirmDelete) setConfirmDelete(false);
       setError("Plan başka bir işlemde değişti. Devam etmek için güncel planı yükleyin.");
+    } else if (failure instanceof ApiError && failure.code === "depot_in_use") {
+      setError(`${failure.message} Aşağıdaki araçların başlangıç veya bitiş deposunu değiştirdikten sonra silin.`);
+      setConfirmDelete(false);
+      void request<Workspace>("/workspace").then(setSnapshot, () => undefined);
     } else {
       setError(errorMessage(failure, fallback));
     }
@@ -373,7 +397,8 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
       <Modal title={`${name} kaydını sil`} close={cancel} busy={busy}>
         <div className="planning-dialog__content">
           <OperationError message={error} />
-          <p><strong>{record?.name}</strong> çalışma alanından kaldırılacak. Bu işlem geri alınamaz.</p>
+          <p role="status" className="sr-only">{operation ? OPERATION_STATUS[operation] : ""}</p>
+          <p><strong>{record?.name}</strong> ({record?.id}) çalışma alanından kaldırılacak. Bu işlem geri alınamaz.</p>
         </div>
         <footer className="planning-dialog__footer">
           <button ref={backButton} type="button" onClick={cancel} disabled={busy}>Geri dön</button>
@@ -389,12 +414,13 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
     <Modal title={`${name} ${record ? "düzenle" : "ekle"}`} close={cancel} busy={busy}>
       <form ref={form} id={formId} noValidate onSubmit={(event) => void save(event)} className="planning-dialog__content">
         <OperationError message={error} />
+        <p role="status" className="sr-only">{operation ? OPERATION_STATUS[operation] : ""}</p>
         {conflict === "refresh" ? <div>
           <button type="button" disabled={busy} onClick={() => void refreshSnapshot()}>
             {operation === "refresh" ? "Plan yükleniyor…" : "Güncel planı yükle"}
           </button>
         </div> : null}
-        {Object.values(errors).some(Boolean) ? <p className="planning-dialog__error" role="alert">İşaretli alanları kontrol edin.</p> : null}
+        <p className="planning-dialog__error" role="alert">{Object.values(errors).some(Boolean) ? "İşaretli alanları kontrol edin." : ""}</p>
         {kind === "vehicles" && !snapshot.depots.length ? <p className="planning-dialog__note">Araç eklemek için önce en az bir depo ekleyin.</p> : null}
         <fieldset className="planning-dialog__editor" disabled={busy}>
           <legend className="sr-only">Kayıt alanları</legend>
@@ -418,7 +444,7 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
                       {field.choices ? (
                         <select {...common}>
                           <option value="">Depo seçin</option>
-                          {field.choices.map((depot) => <option key={depot.id} value={depot.id}>{depot.name}</option>)}
+                          {field.choices.map((depot) => <option key={depot.id} value={depot.id}>{depot.name} ({depot.id})</option>)}
                         </select>
                       ) : (
                         <input {...common} readOnly={field.readOnly}
@@ -432,6 +458,7 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
                 })}
               </div>
               {group.fields.some(({ type }) => type === "time") ? <p className="planning-dialog__hint">Saatler Türkiye saatiyle SS:DD biçimindedir. Gün sonu için 24:00 kullanılabilir.</p> : null}
+              {group.label === "Kapasite ve vardiya" ? <p className="planning-dialog__hint">Yakıt tüketimi çalışma ayarlarında filo için girilir.</p> : null}
               {group.fields.some(({ name }) => name === "longitude") ? (
                 <div className="planning-dialog__snap">
                   <button type="button" onClick={() => void snap()} disabled={busy}>{operation === "snap" ? "Yol ağı aranıyor…" : "Yol ağında konum ara"}</button>
@@ -451,14 +478,18 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
           ))}
         </fieldset>
         {depotReferences.length > 0 ? (
-          <p className="planning-dialog__note">Bu depo {depotReferences.length} araç tarafından kullanılıyor. Silmek için bu araçların başlangıç veya bitiş deposunu değiştirin.</p>
+          <div id={`${formId}-references`} className="planning-dialog__note">
+            <p>Bu depo {depotReferences.length} araç tarafından kullanılıyor, bu yüzden silinemez. Silmek için bu araçların başlangıç veya bitiş deposunu değiştirin.</p>
+            <ReferenceList vehicles={depotReferences} depots={snapshot.depots} />
+          </div>
         ) : null}
       </form>
       <footer className="planning-dialog__footer">
         {record ? <button ref={deleteButton} className="planning-dialog__delete" type="button" onClick={() => {
           setError("");
           setConfirmDelete(true);
-        }} disabled={busy || Boolean(conflict) || depotReferences.length > 0}>Sil</button> : null}
+        }} disabled={busy || Boolean(conflict) || depotReferences.length > 0}
+          aria-describedby={depotReferences.length > 0 ? `${formId}-references` : undefined}>Sil</button> : null}
         <button type="button" onClick={cancel} disabled={busy}>Vazgeç</button>
         <button className="planning-dialog__primary" type="submit" form={formId} disabled={busy || Boolean(conflict) || (kind === "vehicles" && !snapshot.depots.length)}>
           {operation === "save" ? "Kaydediliyor…" : "Kaydet"}
@@ -478,6 +509,12 @@ type ImportResult = {
 };
 
 const ROW_STATUS = { valid: "Geçerli", duplicate: "Yinelenen", invalid: "Geçersiz" };
+const ROW_GLYPH = { valid: "✓", duplicate: "◆", invalid: "✕" };
+const ROW_HINT = {
+  valid: "Aktarılacak.",
+  duplicate: "Bu kimlik dosyada veya planda zaten var. Satır atlanır.",
+  invalid: "Alanlar geçersiz. Satır aktarılmaz.",
+};
 
 export function ImportDialog({ close, onChanged }: DialogActions) {
   const id = useId();
@@ -486,6 +523,7 @@ export function ImportDialog({ close, onChanged }: DialogActions) {
   const [content, setContent] = useState("");
   const [preview, setPreview] = useState<{ input: ImportPayload; result: ImportResult } | null>(null);
   const [committed, setCommitted] = useState(false);
+  const [issuesOnly, setIssuesOnly] = useState(false);
   const [error, setError] = useState("");
   const [operation, setOperation] = useState<"read" | "preview" | "commit" | null>(null);
   const busy = operation !== null;
@@ -506,6 +544,7 @@ export function ImportDialog({ close, onChanged }: DialogActions) {
   function clearPreview() {
     setPreview(null);
     setCommitted(false);
+    setIssuesOnly(false);
     setError("");
   }
 
@@ -581,6 +620,7 @@ export function ImportDialog({ close, onChanged }: DialogActions) {
     <Modal title="Teslimatları içe aktar" close={close} busy={busy} className="planning-dialog--import">
       <form id={id} className="planning-dialog__content" onSubmit={(event) => void inspect(event)}>
         <OperationError message={error} />
+        <p role="status" className="sr-only">{operation ? OPERATION_STATUS[operation] : ""}</p>
         {!result ? (
           <>
             <p>CSV veya WGS84 GeoJSON yükleyin. En fazla 500 satır ve 2 MiB aktarılabilir.</p>
@@ -631,21 +671,31 @@ export function ImportDialog({ close, onChanged }: DialogActions) {
         ) : null}
         {result ? (
           <section className="planning-dialog__preview" aria-label="Aktarım sonucu">
-            <p ref={resultSummary} role="status" tabIndex={-1}>
+            <p ref={resultSummary} tabIndex={-1}>
               {committed ? `${result.imported_count} teslimat aktarıldı.` : `${result.valid_count} geçerli satır.`}
               {" "}{result.rows.filter((row) => row.status === "duplicate").length} yinelenen,{" "}
               {result.rows.filter((row) => row.status === "invalid").length} geçersiz.
             </p>
             {!committed && result.valid_count === 0 ? <p>Aktarılacak satır yok. Veriyi düzeltin ve yeniden önizleyin.</p> : null}
+            <p className="planning-dialog__hint">Satır numaraları dosyadaki satırlara karşılık gelir. CSV dosyasında ilk satır başlıktır.</p>
+            {result.rows.some((row) => row.status !== "valid") ? (
+              <label className="planning-dialog__check">
+                <input type="checkbox" checked={issuesOnly} onChange={(event) => setIssuesOnly(event.currentTarget.checked)} />
+                <span>Yalnız yinelenen ve geçersiz satırları göster ({result.rows.filter((row) => row.status !== "valid").length})</span>
+              </label>
+            ) : null}
             {result.rows.length > 0 ? (
               <table>
                 <caption className="sr-only">Aktarım satırlarının doğrulama durumu</caption>
-                <thead><tr><th scope="col">Satır</th><th scope="col">Kimlik</th><th scope="col">Durum</th></tr></thead>
-                <tbody>{result.rows.map((row) => (
-                  <tr key={row.row}>
+                <thead><tr><th scope="col">Dosya satırı</th><th scope="col">Kimlik</th><th scope="col">Durum</th></tr></thead>
+                <tbody>{result.rows.filter((row) => !issuesOnly || row.status !== "valid").map((row) => (
+                  <tr key={row.row} data-status={row.status}>
                     <td>{row.row}</td>
                     <td>{row.id ?? "—"}</td>
-                    <td><strong>{ROW_STATUS[row.status]}</strong>{row.message ? <span>{row.message}</span> : null}</td>
+                    <td>
+                      <strong><span aria-hidden="true">{ROW_GLYPH[row.status]} </span>{ROW_STATUS[row.status]}</strong>
+                      <span>{row.message ?? ROW_HINT[row.status]}</span>
+                    </td>
                   </tr>
                 ))}</tbody>
               </table>

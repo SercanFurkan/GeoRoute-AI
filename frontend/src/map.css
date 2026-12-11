@@ -67,3 +67,74 @@
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }
+
+.planning-map-hidden {
+  color: var(--color-secondary);
+  font-style: italic;
+}
+
+.map-controls button[aria-expanded="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-subtle);
+}
+
+.map-layers-panel {
+  position: absolute;
+  inset: calc(100% + 0.25rem) 0 auto auto;
+  display: grid;
+  min-inline-size: 13rem;
+  max-inline-size: calc(100vw - 2rem);
+  border: 1px solid var(--color-control);
+  border-radius: 0.375rem;
+  background: var(--color-base);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.map-layers-panel label {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2.5rem;
+  padding-inline: 0.75rem;
+  cursor: pointer;
+}
+
+.map-layers-panel label + label {
+  border-top: 1px solid var(--color-divider);
+}
+
+.map-layers-panel label:hover {
+  background: var(--color-hover);
+}
+
+.map-layers-panel input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  accent-color: var(--color-action);
+}
+
+.map-layers-panel input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.map-route-notice {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.map-panel .map-controls {
+  z-index: 3;
+}
+
+@media (width < 48rem) {
+  .map-layers-panel label {
+    min-block-size: 2.25rem;
+  }
+}

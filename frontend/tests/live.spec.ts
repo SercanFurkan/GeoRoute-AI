@@ -81,11 +81,11 @@ test("plans imported deliveries on local roads and compares saved runs", async (
   });
 
   const first = await test.step("Run CVRPTW and inspect the road route, stop, and unassigned reason", async () => {
-    await page.getByRole("button", { name: "Kısıtları düzenle" }).click();
+    await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
     await dialog.getByLabel("Algoritma").selectOption("vrptw");
     await dialog.getByLabel("Hizmet günü").fill("2026-12-11");
     await dialog.getByLabel("Çözüm süresi sınırı (saniye)").fill("2");
-    await dialog.getByRole("button", { name: "Kısıtları kaydet" }).click();
+    await dialog.getByRole("button", { name: "Ayarları kaydet" }).click();
 
     const run = await runOptimization(page, request);
     expect(run.request).toMatchObject({ algorithm: "vrptw", service_date: "2026-12-11", time_limit_seconds: 2 });
@@ -116,11 +116,11 @@ test("plans imported deliveries on local roads and compares saved runs", async (
   });
 
   await test.step("Compare two saved runs and preview the baseline road route", async () => {
-    await page.getByRole("button", { name: "Kısıtları düzenle" }).click();
+    await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
     await dialog.getByLabel("Yakıt tahmini ekle (isteğe bağlı)").check();
     await dialog.getByLabel("Tüketim (L/100 km)").fill("8,5");
     await dialog.getByLabel("Yakıt fiyatı (TL/L)").fill("50");
-    await dialog.getByRole("button", { name: "Kısıtları kaydet" }).click();
+    await dialog.getByRole("button", { name: "Ayarları kaydet" }).click();
     const second = await runOptimization(page, request);
     expect(second.id).not.toBe(first.id);
     expect(second.request).toMatchObject({ fuel_l_per_100_km: 8.5, fuel_price_try_per_l: 50 });

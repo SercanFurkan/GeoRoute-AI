@@ -79,10 +79,12 @@ export function AssistantPanel({ context, contextLabel, suggestions, onShowSourc
         <button className="small-action" type="button" onClick={close}>Asistanı kapat</button>
       </header>
       <p className="assistant-scope"><span>Kapsam</span> {pinnedLabel}</p>
-      {contextChanged && <div className="assistant-notice" role="status">
-        <p><strong>Bağlam güncel değil.</strong> Seçim değişti, yanıtlar hâlâ önceki kayda ait.</p>
-        <button className="small-action" type="button" onClick={refreshContext}>Bağlamı güncelle</button>
-      </div>}
+      {/* Live regions are mounted from the start; only their text changes. */}
+      <div className="assistant-notice" data-active={contextChanged}>
+        <p role="status" className="assistant-live">{contextChanged ?
+          <><strong>Bağlam güncel değil.</strong> Seçim değişti, yanıtlar hâlâ önceki kayda ait.</> : null}</p>
+        {contextChanged && <button className="small-action" type="button" onClick={refreshContext}>Bağlamı güncelle</button>}
+      </div>
       <p className="assistant-hint">
         {providerNames.offline_mock}: soruyu yorumlamaz, sabitlenen kaydın kayıtlı verisini salt okunur araçlarla özetler.
         Plan değiştirilmez.
@@ -102,10 +104,10 @@ export function AssistantPanel({ context, contextLabel, suggestions, onShowSourc
       <p role="status" aria-live="polite" className={busy ? "assistant-hint" : "sr-only"}>
         {busy ? "Yanıt hazırlanıyor…" : answer && !error ? "Yanıt hazır." : ""}
       </p>
-      {error && <div className="assistant-error" role="alert">
-        <p>{error}</p>
-        {lastQuestion && <button className="small-action" type="button" onClick={() => void ask(lastQuestion)}>Tekrar iste</button>}
-      </div>}
+      <div className="assistant-error" data-active={Boolean(error)}>
+        <p role="alert" className="assistant-live">{error}</p>
+        {error && lastQuestion && <button className="small-action" type="button" onClick={() => void ask(lastQuestion)}>Tekrar iste</button>}
+      </div>
       {answer && <article className="assistant-answer" aria-label="Asistan yanıtı">
         <p className="assistant-status">
           {answer.data.status === "answered" ? "Kayıtlı kaynağa dayalı yanıt" : "Kaynak yetersiz"}

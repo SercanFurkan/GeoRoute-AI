@@ -88,7 +88,8 @@ test("asks the assistant about an unassigned delivery, shows sources and keeps t
   await panel.getByRole("button", { name: "Tekrar iste" }).click();
   await expect(result).toContainText("Yeniden istenen yanıt.");
   await expect(result).toContainText("Başka bir soru");
-  await expect(panel.getByRole("alert")).toHaveCount(0);
+  // The alert region stays mounted (live regions must exist before their text changes) but is empty again.
+  await expect(panel.getByRole("alert")).toBeEmpty();
 
   await panel.getByRole("button", { name: "Asistanı kapat" }).click();
   await expect(open).toBeFocused();

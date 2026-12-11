@@ -97,7 +97,6 @@
 .run-source { color: var(--color-secondary); font-size: .75rem; margin: -.125rem 0 .5rem .125rem; }
 .route-sample { display: inline-block; width: .875rem; border-top: .1875rem solid currentColor; margin-right: .375rem; vertical-align: middle; }
 .issue-description { margin-bottom: .75rem; padding: .5rem; background: var(--workspace-warning-bg); color: var(--workspace-warning); }
-.map-stop-order { pointer-events: none; display: grid; place-items: center; font-size: 10px; line-height: 1; min-width: 18px; height: 18px; border: 1px solid #fff; border-radius: 50%; color: #fff; font-weight: 600; }
 @media (width >= 64rem) {
   .plan-grid { grid-template-columns: minmax(14rem, 20rem) minmax(0,1fr); }
   .plan-grid[data-inspector=true] { grid-template-columns: minmax(14rem,20rem) minmax(0,1fr); }
@@ -187,4 +186,74 @@
 }
 @media (width < 48rem) {
   .planning-map .map-panel { grid-template-rows: auto minmax(15rem, 34dvh) auto auto; }
+}
+
+/* Phase 4 completion: run summary, states, route visibility. */
+#planning-content:focus { outline: none; }
+.workspace-message { flex-wrap: wrap; }
+.workspace-message > span { flex: 1 1 auto; }
+.scope-warning { color: var(--workspace-warning); font-weight: 600; font-size: .75rem; }
+.run-strip-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.run-strip-actions .secondary-action { min-height: 2rem; padding-block: .125rem; }
+.run-summary-toggle[aria-expanded=true] { background: var(--workspace-selected); border-color: var(--color-action); }
+
+.run-summary { display: none; flex: 1 1 100%; background: var(--color-base); border: 1px solid var(--color-divider); padding: .625rem .875rem; }
+@media (width >= 64rem) { .run-summary[data-open=true] { display: block; } }
+@media (width < 64rem) { .planning-context[data-mobile-expanded=true] .run-summary[data-ready=true] { display: block; } }
+.run-summary-title { margin: 0 0 .5rem; font-size: .8125rem; color: var(--color-secondary); }
+.run-summary-title strong { color: var(--color-ink); font-size: .875rem; }
+.run-summary-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr)); gap: .5rem 0; }
+.run-summary-group { min-width: 0; padding-inline: .875rem; border-left: 1px solid var(--color-divider); font-size: .8125rem; line-height: 1.125rem; }
+.run-summary-group:first-child { padding-left: 0; border-left: 0; }
+.run-summary-group h3 { margin: 0 0 .25rem; font-size: .8125rem; font-weight: 600; display: flex; gap: .5rem; align-items: center; }
+.run-summary-group dl { display: grid; gap: .125rem; }
+.run-summary-empty { color: var(--color-secondary); }
+.run-summary-note { margin: .5rem 0 0; padding: .375rem .5rem; border-left: 3px solid var(--workspace-warning); background: var(--workspace-warning-bg); color: var(--workspace-warning); font-size: .8125rem; }
+.run-summary-search { margin-top: .5rem; font-size: .8125rem; }
+.run-summary-search summary { cursor: pointer; color: var(--color-action); font-weight: 600; min-height: 1.5rem; }
+.run-summary-search dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 1.5rem; margin-top: .25rem; }
+.run-fact [data-passed=true] { color: var(--color-success); font-weight: 600; }
+.run-fact [data-passed=false] { color: var(--color-danger); font-weight: 600; }
+.run-inline-action { min-height: 1.75rem; padding-block: .125rem; }
+
+.run-state { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; padding: .25rem .875rem; margin-bottom: .375rem; border-left: 3px solid; font-size: .8125rem; }
+.run-state[hidden] { display: none; }
+.run-state[data-tone=info] { background: #e9f0fc; color: var(--color-info); }
+.run-state[data-tone=warning] { background: var(--workspace-warning-bg); color: var(--workspace-warning); }
+.run-state .small-action { min-height: 1.75rem; }
+.run-failure { display: grid; gap: .375rem; justify-items: start; }
+.run-failure p { margin: 0; }
+.run-failure__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.route-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
+.route-visibility { display: grid; place-items: center; min-width: 2.25rem; padding-inline: .5rem; cursor: pointer; }
+.route-visibility input { inline-size: 1.125rem; block-size: 1.125rem; accent-color: var(--color-action); }
+.route-visibility-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; padding: .375rem .75rem; border-bottom: 1px solid var(--color-divider); font-size: .8125rem; color: var(--color-secondary); }
+.route-visibility-bar > span { flex: 1 1 auto; }
+.route-visibility-bar strong { color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.route-visibility-bar .small-action { min-height: 1.75rem; padding-block: 0; }
+.queue-row small { overflow-wrap: anywhere; }
+.queue-end { font-variant-numeric: tabular-nums; text-align: right; }
+
+.assistant-live { margin: 0; }
+.assistant-live:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.assistant-notice[data-active=false], .assistant-error[data-active=false] { display: contents; }
+
+@media (width < 64rem) {
+  .run-summary { flex-basis: auto; }
+  .run-summary-groups { grid-template-columns: minmax(0, 1fr); }
+  .run-summary-group { padding-inline: 0; border-left: 0; border-top: 1px solid var(--color-divider); padding-top: .5rem; }
+  .run-summary-group:first-child { border-top: 0; padding-top: 0; }
+  .run-summary-toggle { display: none; }
+  .run-strip-actions { grid-column: 1 / -1; }
+  .route-visibility { min-width: 2.75rem; }
+  .route-visibility-bar .small-action { min-height: 2.75rem; }
+}
+
+/* Management sections: table first, selection detail beside it (WIREFRAMES §2–§3). */
+.resource-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
+.resource-layout[data-inspector=true] { grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); }
+@media (width < 64rem) {
+  .resource-layout[data-inspector=true] { grid-template-columns: minmax(0, 1fr); }
+  .resource-layout[data-inspector=true] > :not(.plan-inspector) { display: none; }
 }

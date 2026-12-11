@@ -194,6 +194,52 @@
   color: var(--color-danger);
 }
 
+.planning-dialog__error:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.planning-dialog__references {
+  display: grid;
+  gap: var(--dialog-space-01);
+  padding-inline-start: var(--dialog-space-04);
+  list-style: disc;
+}
+
+.planning-dialog__check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--dialog-space-02);
+  min-height: var(--dialog-control);
+  padding-block: var(--dialog-space-01);
+}
+
+.planning-dialog__check input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-block-start: 0.125rem;
+}
+
+.planning-dialog__preview tr[data-status="duplicate"] td:last-child strong,
+.planning-dialog__preview tr[data-status="invalid"] td:last-child strong {
+  color: var(--color-danger);
+}
+
+.planning-dialog__preview tr[data-status="duplicate"] td:last-child strong {
+  color: #744313;
+}
+
+.planning-dialog__preview tr:is([data-status="duplicate"], [data-status="invalid"]) {
+  background: var(--color-subtle);
+}
+
 .planning-dialog__note {
   border-color: var(--color-info);
   background: var(--dialog-info-bg);

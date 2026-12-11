@@ -5,16 +5,76 @@ export type RunAlgorithm = "sequential" | "nearest" | "cvrp" | "vrptw";
 export type RunStatus = "queued" | "running" | "completed" | "failed";
 export type ResultStatus = "complete" | "partial" | "infeasible" | "timeout" | "no_solution";
 export type UnassignedReason = "capacity_exceeded" | "unreachable" | "time_window_infeasible" | "work_limit_exceeded" | "unknown";
+export type RunObjective = "distance" | "duration";
+export type SolutionQuality = "heuristic" | "feasible" | "proven_optimal" | "none";
+export type OptimalityScope = "solved_model" | "solved_model_with_drop_penalties";
 export type ComparisonReason = "run_not_completed" | "requested_scope_changed" | "assigned_scope_changed" |
   "service_date_changed" | "constraint_regime_changed" | "road_source_changed" | "matrix_changed" |
   "constraints_changed" | "metrics_unavailable";
+export type CostSavingsReason = "fuel_assumptions_missing" | "fuel_assumptions_differ";
 
 export interface RunConfig {
   algorithm: RunAlgorithm;
   service_date: string;
   time_limit_seconds: number;
+  /** Absent on records created before Phase 3; the backend then used the distance objective. */
+  objective?: RunObjective;
   fuel_l_per_100_km?: number | null;
   fuel_price_try_per_l?: number | null;
+  /** `null`/absent means every vehicle of the revision. */
+  vehicle_ids?: string[] | null;
+}
+
+export interface RunValidation {
+  passed: boolean;
+  checked: string[];
+  violations: Record<string, number>;
+}
+
+export interface RunUtilization {
+  load_units: number;
+  vehicles_used: number;
+  vehicles_available: number;
+  used_capacity_units: number;
+  fleet_capacity_units: number;
+  load_ratio_fleet: number | null;
+  load_ratio_used_vehicles: number | null;
+}
+
+export interface RunCostEstimate {
+  kind: "estimate";
+  measured: false;
+  basis?: string;
+  currency?: string;
+  assumptions?: string[];
+  fuel_l_per_100_km?: number;
+  fuel_price_try_per_l?: number;
+  total_fuel_litres: number | null;
+  total_fuel_cost_try: number | null;
+}
+
+export interface RunSearch {
+  engine?: string;
+  time_limit_ms?: number | null;
+  solution_limit?: number | null;
+  first_solution_strategy?: string;
+  local_search_metaheuristic?: string;
+  lns_operators?: string;
+  excluded_before_search?: string[];
+}
+
+export interface RunPlanFindings {
+  fleet_capacity_units?: number;
+  requested_demand_units?: number;
+  aggregate_demand_exceeds_fleet_capacity?: boolean;
+}
+
+export interface CostSavings {
+  kind: "estimate";
+  measured: false;
+  estimated_fuel_savings_litres: number | null;
+  estimated_cost_savings_try: number | null;
+  estimated_cost_savings_percent: number | null;
 }
 
 export interface RunStop {
@@ -32,9 +92,15 @@ export interface RunRoute {
   distance_m: number;
   travel_seconds: number;
   service_seconds: number;
+  waiting_seconds?: number;
   duration_seconds: number;
+  departure_seconds?: number;
+  return_seconds?: number;
+  work_limit_seconds?: number;
   load_units: number;
   capacity_units: number;
+  load_utilization?: number | null;
+  work_utilization?: number | null;
   geometry: LineString | null;
   geometry_status?: "available" | "unavailable";
   fuel_litres: number | null;
@@ -49,10 +115,23 @@ export interface RunResult {
   total_distance_m: number | null;
   total_travel_seconds: number | null;
   total_service_seconds: number | null;
+  total_waiting_seconds?: number | null;
   total_duration_seconds: number | null;
   runtime_ms: number;
+  time_limit_seconds?: number;
   status: ResultStatus;
   solver_status: string;
+  algorithm?: RunAlgorithm;
+  objective?: RunObjective;
+  solution_quality?: SolutionQuality;
+  /** Only present when `solution_quality` is `proven_optimal`. */
+  optimality_scope?: OptimalityScope | null;
+  validation?: RunValidation;
+  utilization?: RunUtilization;
+  cost_estimate?: RunCostEstimate | null;
+  plan_findings?: RunPlanFindings;
+  search?: RunSearch | null;
+  requested_vehicle_ids?: string[];
   constraint_regime?: "capacity" | "time_windows";
   constraints_sha256?: string;
   matrix_summary?: { sha256: string; point_count: number; unreachable_cells: number };
@@ -93,6 +172,8 @@ export interface RunComparison {
   duration_delta_percent: number | null;
   added_assigned_ids: string[];
   removed_assigned_ids: string[];
+  cost_savings?: CostSavings | null;
+  cost_savings_reason?: CostSavingsReason | ComparisonReason | null;
 }
 
 export const algorithmNames: Record<RunAlgorithm, string> = {
@@ -100,6 +181,43 @@ export const algorithmNames: Record<RunAlgorithm, string> = {
   nearest: "En yakın komşu",
   cvrp: "Kapasite kısıtlı (CVRP)",
   vrptw: "Zaman aralıklı (CVRPTW)",
+};
+
+export const algorithmDescriptions: Record<RunAlgorithm, string> = {
+  sequential: "Referans taban çizgisi. Teslimatları liste sırasıyla araçlara dizer, yolu kısaltmaya çalışmaz. Kapasite ve zaman aralıklarına uyar.",
+  nearest: "Açgözlü sezgisel. Her adımda uygun en yakın teslimatı seçer. Hızlıdır, en iyi sonucu garanti etmez. Kapasite ve zaman aralıklarına uyar.",
+  cvrp: "OR-Tools çözücüsü. Yalnız araç kapasitesini uygular, teslimat zaman aralıkları yok sayılır.",
+  vrptw: "OR-Tools çözücüsü. Araç kapasitesini, teslimat zaman aralıklarını ve araç çalışma sınırlarını birlikte uygular.",
+};
+
+export const objectiveNames: Record<RunObjective, string> = {
+  distance: "En kısa mesafe",
+  duration: "En kısa seyahat süresi",
+};
+
+/** What the objective does for each method (see backend optimization.py: sequential never reads it). */
+export const objectiveEffect: Record<RunAlgorithm, string> = {
+  sequential: "Sıralı yöntem liste sırasını izler. Hedef uygulanmaz.",
+  nearest: "Bir sonraki durak seçilen hedefe göre en yakın teslimat olur. Toplam hedef iyileştirilmez.",
+  cvrp: "Çözücü seçilen hedefi azaltmaya çalışır. Süre hedefi her girdide seyahat süresini düşürmeyebilir.",
+  vrptw: "Çözücü seçilen hedefi azaltmaya çalışır. Süre hedefi her girdide seyahat süresini düşürmeyebilir.",
+};
+
+export const solutionQualityNames: Record<SolutionQuality, string> = {
+  heuristic: "Sezgisel çözüm",
+  feasible: "Uygun çözüm (optimum kanıtı yok)",
+  proven_optimal: "Kanıtlanmış optimum",
+  none: "Çözüm yok",
+};
+
+export const optimalityScopeNames: Record<OptimalityScope, string> = {
+  solved_model: "Kanıt çözülen model için geçerlidir, planın tamamı için değil.",
+  solved_model_with_drop_penalties: "Kanıt, atanmayan teslimat cezalarını içeren çözülen model için geçerlidir. Bütün teslimatları atama iddiası içermez.",
+};
+
+export const costSavingsReasonNames: Record<string, string> = {
+  fuel_assumptions_missing: "Çalışmalardan en az birinde yakıt varsayımı yok. Maliyet farkı hesaplanamadı.",
+  fuel_assumptions_differ: "İki çalışmanın yakıt varsayımları farklı. Maliyet farkı gösterilmez.",
 };
 
 export const runStatusNames: Record<RunStatus, string> = {
@@ -147,7 +265,68 @@ export const runErrorNames: Record<string, string> = {
   routing_unavailable: "Yol ağı sağlayıcısı kullanılamıyor.",
   road_source_changed: "Yol ağı değişti. Yeni bir çalışma başlatın.",
   run_failed: "Çalışma tamamlanamadı.",
+  solution_invalid: "Üretilen çözüm bağımsız kısıt denetiminden geçmedi ve yayımlanmadı.",
+  solver_failed: "Çözücü bu planı çalıştıramadı.",
+  unknown_vehicle_ids: "Seçilen araçlardan bazıları planda yok.",
 };
+
+/** The next step offered with a failed run, by error code. */
+export const runErrorActions: Record<string, { retry: boolean; settings: boolean; hint: string }> = {
+  routing_unavailable: { retry: true, settings: false, hint: "Yol ağı sağlayıcısı yanıt verince yeniden deneyin. Önceki sonuç aşağıda görünür." },
+  run_queue_full: { retry: true, settings: false, hint: "Kuyruk boşalınca yeniden deneyin." },
+  solver_failed: { retry: true, settings: true, hint: "Aynı girdi aynı sonucu verebilir. Yöntemi, hedefi veya araç seçimini değiştirmeyi deneyin." },
+  solution_invalid: { retry: true, settings: true, hint: "Sonuç yayımlanmadı. Yöntemi veya araç seçimini değiştirerek yeniden deneyin." },
+  unknown_vehicle_ids: { retry: false, settings: true, hint: "Araç seçimini güncelleyin." },
+  empty_scope: { retry: false, settings: true, hint: "Teslimat, araç ve depo ekleyin veya araç seçimini kontrol edin." },
+  scope_limit: { retry: false, settings: true, hint: "Araç seçimini daraltın." },
+  revision_conflict: { retry: true, settings: false, hint: "Güncel plan verisiyle yeniden başlatın." },
+  road_source_changed: { retry: true, settings: false, hint: "Yeni bir çalışma başlatın." },
+  run_failed: { retry: true, settings: false, hint: "Yeniden deneyin." },
+};
+
+export function describeRunError(error: { code: string; message: string } | null | undefined) {
+  if (!error) return "";
+  const base = runErrorNames[error.code];
+  return base && error.message && !base.includes(error.message) ? `${base} ${error.message}` : base ?? error.message;
+}
+
+export function formatRuntime(milliseconds: number | null | undefined) {
+  if (milliseconds == null) return "Veri yok";
+  if (milliseconds >= 1_000) return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(milliseconds / 1_000)} sn`;
+  return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: milliseconds < 10 ? 2 : 0 }).format(milliseconds)} ms`;
+}
+
+const percentRatio = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 1 });
+export function formatRatio(ratio: number | null | undefined) {
+  return ratio == null || !Number.isFinite(ratio) ? "Veri yok" : percentRatio.format(ratio);
+}
+
+export const tryFormat = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" });
+
+export function routeLoadUtilization(route: RunRoute) {
+  return route.load_utilization ?? (route.capacity_units > 0 ? route.load_units / route.capacity_units : null);
+}
+
+export function routeWorkUtilization(route: RunRoute) {
+  return route.work_utilization ?? (route.work_limit_seconds ? route.duration_seconds / route.work_limit_seconds : null);
+}
+
+/** Mean load utilisation over the used routes, from route data so it works for older results too. */
+export function meanLoadUtilization(result: RunResult | null | undefined) {
+  const values = (result?.routes ?? []).map(routeLoadUtilization).filter((value): value is number => value != null);
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+}
+
+/** The newest completed run per algorithm for one plan revision and service day. */
+export function latestRunPerAlgorithm(runs: readonly RunRecord[], revision: number, serviceDate: string) {
+  const latest: Partial<Record<RunAlgorithm, RunRecord>> = {};
+  const candidates = runs
+    .filter((record) => record.status === "completed" && record.result && record.revision === revision &&
+      record.request.service_date === serviceDate)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  for (const record of candidates) latest[record.request.algorithm] ??= record;
+  return latest;
+}
 
 const routeColors = ["#1765A5", "#A74418", "#247044", "#744395", "#A03258", "#745B11"];
 
@@ -177,4 +356,8 @@ export function formatDuration(seconds: number | null | undefined) {
 export async function getRunComparison(candidateId: string, baselineId: string, signal?: AbortSignal) {
   const parameters = new URLSearchParams({ baseline_id: baselineId });
   return request<RunComparison>(`/runs/${encodeURIComponent(candidateId)}/comparison?${parameters}`, { signal });
+}
+
+export function dateLabel(value: string) {
+  return value.split("-").reverse().join(".");
 }
