@@ -21,14 +21,14 @@ Claude Code ve Codex oturuma bu dosyayı okuyarak başlar, bitirirken günceller
 ## Yarım kalan
 
 - Phase 4 kalan ihlaller: genel görünümde R2/R4 rota etiketlerinin çakışmada düşmesi ve durak numaralarının etiketi örtmesi (`MapWorkspace.tsx` etiket katmanı), koşullu durum bölgeleri (`AssistantPanel.tsx`, `RunPanels.tsx`, `PlanningDialogs.tsx`), "Çalışma alanına geç" hedefinde `tabindex`, gerçek ekran okuyucu (VoiceOver) örneklemesi. Döngü sonrası düzeltmeler yeniden puanlanmadı.
-- 5173/8000 ve 15175/18000 Compose konteynerleri eski imajla çalışıyor, asistan ucu yok. Yeni kodu görmek için `docker compose up --build`.
+- Demo yığını (5173/8000) 11 Aralık 17:20 UTC itibarıyla güncel imajla çalışıyor, asistan ucu canlı. QA yığını (15175/18000) eski imajda.
 - Gerçek Anthropic sağlayıcı adaptörü yok. `GEOROUTE_ASSISTANT_PROVIDER` yalnız `offline` kabul eder.
 
 ## Sıradaki işler
 
 1. Phase 4 kalan ihlallerini düzelt, yeni bir bağımsız inceleme ile 8 kategoriyi yeniden puanla (kural: önceki üç döngü kapandı, yeni tur ayrı kayıt olarak yazılır).
 2. Phase 5 devamı: asistan yanıtlarına gizlilik testi (ad/adres/plaka dış yüke gitmez), Compose imajlarını yeniden kurup canlı asistan kanıtı, portföy sunum belgesi.
-3. Gerçek Anthropic adaptörü: ücretli, sahibin açık onayı gerekir.
+3. Gerçek Anthropic adaptörü ertelendi: sahip şimdilik yalnız demo istiyor, asistan mock sağlayıcıyla kalır.
 4. GitHub özel depo ve CI'ın ilk uzak koşusu (sahibin onayıyla).
 
 ## Son çalıştırılan doğrulamalar
