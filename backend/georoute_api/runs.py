@@ -12,7 +12,7 @@ from time import monotonic
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Header, Response
+from fastapi import APIRouter, Header, HTTPException, Response
 from ortools import __version__ as ortools_version
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import bindparam, create_engine, text
@@ -25,7 +25,7 @@ from georoute_api.costs import compare_estimates, estimate_fuel
 # Import the solver on the main thread at module load: its guarded SWIG import uses
 # the process-global warnings state (see optimization.py) and must not race the worker.
 from georoute_api.optimization import InvalidSolution, SolverFailure, solve
-from georoute_api.planning import DbConnection, problem, revision_for_write, workspace_snapshot
+from georoute_api.planning import DbConnection, ResourceId, problem, revision_for_write, workspace_snapshot
 from georoute_api.routing import MAX_MATRIX_POINTS, RoadNetwork, RoutingUnavailable
 from georoute_api.settings import Settings
 
@@ -60,6 +60,16 @@ class RunRequest(BaseModel):
     objective: Objective = "distance"
     fuel_l_per_100_km: Fuel | None = None
     fuel_price_try_per_l: Fuel | None = None
+    vehicle_ids: Annotated[list[ResourceId], Field(min_length=1, max_length=500)] | None = None
+
+    @field_validator("vehicle_ids")
+    @classmethod
+    def unique_sorted_vehicle_ids(cls, value):
+        if value is None:
+            return value
+        if len(set(value)) != len(value):
+            raise ValueError("Araç kimlikleri benzersiz olmalı.")
+        return sorted(value)
 
     @field_validator("service_date", mode="before")
     @classmethod
@@ -133,6 +143,19 @@ def road_nodes(snapshot: dict) -> tuple[list[NodeKey], list[Point]]:
     )
 
 
+def scoped_snapshot(snapshot: dict, vehicle_ids: list[str] | None) -> dict:
+    """Return the snapshot the solver may see: selected vehicles and the depots they use."""
+    if vehicle_ids is None:
+        return snapshot
+    selected = set(vehicle_ids)
+    vehicles = [vehicle for vehicle in snapshot["vehicles"] if vehicle["id"] in selected]
+    used_depots = {vehicle[field] for vehicle in vehicles for field in ("start_depot_id", "end_depot_id")}
+    return {
+        **snapshot, "vehicles": vehicles,
+        "depots": [depot for depot in snapshot["depots"] if depot["id"] in used_depots],
+    }
+
+
 def road_graph_id() -> str | None:
     value = os.getenv("GEOROUTE_ROAD_GRAPH_ID", "").strip()
     if value and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", value):
@@ -165,7 +188,16 @@ def submit_run(
     snapshot = workspace_snapshot(connection)
     if not snapshot["deliveries"] or not snapshot["vehicles"] or not snapshot["depots"]:
         raise problem(422, "empty_scope", "Çalışma için teslimat, araç ve depo gerekli.")
-    keys, _ = road_nodes(snapshot)
+    if request.vehicle_ids is not None:
+        known = {vehicle["id"] for vehicle in snapshot["vehicles"]}
+        unknown = [id_ for id_ in request.vehicle_ids if id_ not in known]
+        if unknown:
+            raise HTTPException(422, detail={
+                "code": "unknown_vehicle_ids",
+                "message": "Seçilen araçlardan bazıları planda bulunamadı.",
+                "vehicle_ids": unknown,
+            })
+    keys, _ = road_nodes(scoped_snapshot(snapshot, request.vehicle_ids))
     if len(keys) > MAX_MATRIX_POINTS:
         raise problem(422, "scope_limit", f"Çalışma en fazla {MAX_MATRIX_POINTS} yol konumu içerebilir.")
     active_count = connection.execute(text(
@@ -364,11 +396,11 @@ def calculate_run(work: dict, stop: Event) -> tuple[dict, dict]:
     network = RoadNetwork.from_env()
     if network is None or work["data_date"] is None:
         raise RunFailure("routing_unavailable", "Yol ağı sağlayıcısı kullanılamıyor.")
-    snapshot = work["snapshot"]
     graph_id = road_graph_id()
-    if network.data_date != work["data_date"].isoformat() or graph_id != snapshot.get("_georoute_graph_id"):
+    if network.data_date != work["data_date"].isoformat() or graph_id != work["snapshot"].get("_georoute_graph_id"):
         raise RunFailure("road_source_changed", "Yol ağı değişti. Yeni bir çalışma başlatın.")
     request = RunRequest.model_validate(work["request"])
+    snapshot = scoped_snapshot(work["snapshot"], request.vehicle_ids)
     keys, points = road_nodes(snapshot)
     distances, durations = network.matrix(points)
     ensure_active(stop)
@@ -389,6 +421,7 @@ def calculate_run(work: dict, stop: Event) -> tuple[dict, dict]:
         result["routes"], request.fuel_l_per_100_km, request.fuel_price_try_per_l,
     )
     result["algorithm"] = request.algorithm
+    result["requested_vehicle_ids"] = sorted(vehicle["id"] for vehicle in snapshot["vehicles"])
     ensure_active(stop)
 
     source = {

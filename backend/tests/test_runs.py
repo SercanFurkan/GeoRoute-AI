@@ -286,3 +286,134 @@ def test_geometry_retrieval_objective_and_failed_run_isolation(runs_workspace, m
         assert client.get(f"/api/v1/runs/{failed_id}/geometry").status_code == 409
         assert client.get(f"/api/v1/runs/{good_id}").json() == good
         assert client.get(f"/api/v1/runs/{uuid4()}/geometry").status_code == 404
+
+
+class EchoRoadNetwork:
+    """Deterministic road stand-in that records the points the solver asked for."""
+
+    data_date = "2024-02-16"
+
+    def __init__(self):
+        self.matrix_points = []
+
+    def matrix(self, points):
+        self.matrix_points.append(list(points))
+        size = len(points)
+        distances = [[0 if i == j else 1000 + 10 * abs(i - j) for j in range(size)] for i in range(size)]
+        return distances, [[cell // 10 for cell in row] for row in distances]
+
+    def geometry(self, points):
+        raise RoutingUnavailable("Test geometry unavailable")
+
+
+def add_second_vehicle(client):
+    assert client.post("/api/v1/depots", json={
+        "id": "depot-b", "name": "Eskişehir", "longitude": 30.52, "latitude": 39.77,
+    }).status_code == 201
+    assert client.post("/api/v1/vehicles", json={
+        "id": "vehicle-b", "name": "Araç B", "start_depot_id": "depot-b", "end_depot_id": "depot-b",
+        "capacity_units": 10, "shift_start_seconds": 0, "shift_end_seconds": 7200,
+        "max_work_seconds": 7000,
+    }).status_code == 201
+
+
+def test_vehicle_ids_are_validated_sorted_and_part_of_the_idempotency_key(runs_workspace, monkeypatch):
+    monkeypatch.delenv("GEOROUTE_ROUTING_URL", raising=False)
+    monkeypatch.delenv("GEOROUTE_ROAD_DATA_DATE", raising=False)
+    client = TestClient(app)  # Submit without starting the worker lifespan.
+    add_workspace(client)
+    add_second_vehicle(client)
+    body = {**RUN_REQUEST, "revision": 5}
+
+    for invalid in ([], ["vehicle", "vehicle"], ["bad id"], [f"v{i}" for i in range(501)], "vehicle"):
+        assert client.post("/api/v1/runs", json={**body, "vehicle_ids": invalid}).status_code == 422
+
+    unknown = client.post("/api/v1/runs", json={**body, "vehicle_ids": ["vehicle", "ghost", "ghost-2"]})
+    assert unknown.status_code == 422
+    detail = unknown.json()["detail"]
+    assert detail["code"] == "unknown_vehicle_ids" and detail["message"]
+    assert detail["vehicle_ids"] == ["ghost", "ghost-2"]
+
+    key = {"Idempotency-Key": "vehicle-key"}
+    queued = client.post("/api/v1/runs", json={**body, "vehicle_ids": ["vehicle-b", "vehicle"]}, headers=key)
+    assert queued.status_code == 202
+    assert queued.json()["request"]["vehicle_ids"] == ["vehicle", "vehicle-b"]
+    replay = client.post("/api/v1/runs", json={**body, "vehicle_ids": ["vehicle", "vehicle-b"]}, headers=key)
+    assert replay.json()["id"] == queued.json()["id"]
+    for other in ({**body, "vehicle_ids": ["vehicle"]}, body):
+        conflict = client.post("/api/v1/runs", json=other, headers=key)
+        assert conflict.status_code == 409 and conflict.json()["detail"]["code"] == "idempotency_conflict"
+
+
+def test_old_run_records_without_vehicle_ids_still_load(runs_workspace, monkeypatch):
+    engine, schema = runs_workspace
+    monkeypatch.delenv("GEOROUTE_ROUTING_URL", raising=False)
+    monkeypatch.delenv("GEOROUTE_ROAD_DATA_DATE", raising=False)
+    client = TestClient(app)
+    add_workspace(client)
+    queued = client.post("/api/v1/runs", json={**RUN_REQUEST, "revision": 3}).json()
+    assert queued["request"]["vehicle_ids"] is None
+    with engine.begin() as connection:
+        connection.execute(text(
+            f'UPDATE "{schema}".planning_runs SET request = request - \'vehicle_ids\' WHERE id = :id'
+        ), {"id": queued["id"]})
+    loaded = client.get(f"/api/v1/runs/{queued['id']}").json()
+    assert loaded["request"]["vehicle_ids"] is None
+    assert client.post("/api/v1/runs", json={**RUN_REQUEST, "revision": 3},
+                       headers={"Idempotency-Key": "k"}).status_code == 202
+
+
+def test_solver_sees_only_selected_vehicles_and_comparison_is_scoped(runs_workspace, monkeypatch):
+    network = EchoRoadNetwork()
+    monkeypatch.setattr(RoadNetwork, "from_env", lambda: network)
+    monkeypatch.setenv("GEOROUTE_ROAD_GRAPH_ID", "sha256:test-graph-v1")
+    with TestClient(app) as client:
+        add_workspace(client)
+        add_second_vehicle(client)
+        body = {**RUN_REQUEST, "revision": 5}
+
+        all_run = wait_for_run(client, client.post("/api/v1/runs", json=body).json()["id"])
+        one_id = client.post("/api/v1/runs", json={**body, "vehicle_ids": ["vehicle"]}).json()["id"]
+        one = wait_for_run(client, one_id)
+        other = wait_for_run(client, client.post(
+            "/api/v1/runs", json={**body, "vehicle_ids": ["vehicle-b"]}).json()["id"])
+        same = wait_for_run(client, client.post(
+            "/api/v1/runs", json={**body, "vehicle_ids": ["vehicle", "vehicle-b"]}).json()["id"])
+        assert all(run["status"] == "completed" for run in (all_run, one, other, same))
+
+        assert all_run["request"]["vehicle_ids"] is None
+        assert all_run["result"]["requested_vehicle_ids"] == ["vehicle", "vehicle-b"]
+        assert same["result"]["requested_vehicle_ids"] == ["vehicle", "vehicle-b"]
+        assert one["result"]["requested_vehicle_ids"] == ["vehicle"]
+        assert other["result"]["requested_vehicle_ids"] == ["vehicle-b"]
+
+        # Only the selected vehicle's depot and the delivery reach the road matrix and the result.
+        assert network.matrix_points[1] == [(32.75, 39.92), (32.8, 39.9)]
+        assert network.matrix_points[2] == [(30.52, 39.77), (32.8, 39.9)]
+        assert [route["vehicle_id"] for route in one["result"]["routes"]] == ["vehicle"]
+        assert [depot["id"] for depot in one["result"]["locations"]["depots"]] == ["depot"]
+        assert [depot["id"] for depot in other["result"]["locations"]["depots"]] == ["depot-b"]
+        assert one["result"]["matrix_summary"]["point_count"] == 2
+        assert all_run["result"]["matrix_summary"]["point_count"] == 3
+        assert one["result"]["constraints_sha256"] != all_run["result"]["constraints_sha256"]
+        assert same["result"]["constraints_sha256"] == all_run["result"]["constraints_sha256"]
+
+        def compare(candidate, baseline):
+            return client.get(f"/api/v1/runs/{candidate['id']}/comparison",
+                              params={"baseline_id": baseline["id"]}).json()
+
+        assert compare(same, all_run)["comparable"]
+        assert not compare(one, all_run)["comparable"]
+        # A third vehicle on the same depot keeps the matrix identical, so only constraints differ.
+        assert client.post("/api/v1/vehicles", json={
+            "id": "vehicle-c", "name": "Araç C", "start_depot_id": "depot", "end_depot_id": "depot",
+            "capacity_units": 20, "shift_start_seconds": 0, "shift_end_seconds": 7200,
+            "max_work_seconds": 7000,
+        }).status_code == 201
+        third = wait_for_run(client, client.post("/api/v1/runs", json={
+            **body, "revision": 6, "vehicle_ids": ["vehicle-c"]}).json()["id"])
+        assert third["status"] == "completed"
+        assert third["result"]["matrix_summary"]["sha256"] == one["result"]["matrix_summary"]["sha256"]
+        scoped = compare(third, one)
+        assert not scoped["comparable"] and scoped["reason"] == "constraints_changed"
+        assert scoped["distance_delta_m"] is None
