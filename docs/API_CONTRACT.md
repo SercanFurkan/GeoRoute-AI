@@ -1,0 +1,45 @@
+# GeoRoute AI HTTP sözleşmesi
+
+**Phase 2 sözleşmesi sabitlendi.** Sağlık uçları Phase 1 biçimini korur. Bütün yollar `/api/v1` altında.
+
+## Phase 1
+
+| İstek | Yanıt | Anlam |
+| --- | --- | --- |
+| GET /api/v1/health | 200, `{"status":"ok"}` | API canlı. Bağımlılıklara sorgu atmaz. |
+| GET /api/v1/ready | 200, `{"status":"ready"}` | Yapılandırılmış PostgreSQL erişilebilir ve PostGIS sorgusu yürütülebilir. |
+| GET /api/v1/ready | 503, `{"status":"unavailable"}` | Veritabanı yapılandırılmamış veya erişilemiyor ya da PostGIS kullanılamıyor. Yanıta iç hata veya bağlantı bilgisi eklenmez. |
+
+JSON yanıtlar UTF-8. API yerelde varsayılan 127.0.0.1:8000, Vite 127.0.0.1:5173. Tarayıcı aynı kökenden `/api/v1/health` çağırır, Vite `/api` yolunu API'ye iletir. Konteynerde sunucu tarafı proxy hedefi `http://api:8000`, tarayıcı hedefi yine göreli. Frontend sağlık kontrolü çalışma alanına erişimi engellemez. Başarısız HTTP, bozuk yanıt veya ağ hatasında bağlantının kurulamadığını bildirir, kontrollü yeniden deneme sunar. Hazırlık sonucu API canlılığı yerine kullanılamaz.
+
+## Phase 2 · plan verileri
+
+Tek yerel planlama alanı. `GET /workspace` yanıtı `{revision, deliveries, depots, vehicles}`. Liste ve çalışma alanı sabit kimlik sıralıdır. Geometri WGS84, `longitude` enlemden ayrıdır. Saniyeler plan gününün Europe/Istanbul yerel gece yarısından itibaren tam sayıdır.
+
+| Kaynak | Yazılabilir alanlar |
+| --- | --- |
+| `/deliveries` | `id, name, longitude, latitude, demand_units, service_seconds, window_start_seconds, window_end_seconds` |
+| `/depots` | `id, name, longitude, latitude` |
+| `/vehicles` | `id, name, start_depot_id, end_depot_id, capacity_units, shift_start_seconds, shift_end_seconds, max_work_seconds` |
+
+`GET /{resource}` liste dizisi, `POST /{resource}` kayıt 201, `PUT /{resource}/{id}` değiştirilmiş kayıt 200, `DELETE /{resource}/{id}` 204. Kayıt kaynağı `source: "manual" | "import" | "synthetic"`. Kimlik en çok 64 güvenli ASCII karakter. `X-Workspace-Revision` ondalık üstbilgisi isteğe bağlı revizyon önkoşulu. Yinelenen kimlik, referanslı depo silme veya revizyon uyuşmazlığı 409. Geçersiz alanlar 422. Ölçüler, pencere ve vardiya sırası doğrulanır. `max_work_seconds` pozitif ve vardiya uzunluğunu aşamaz.
+
+- `POST /imports/preview` ve `POST /imports/commit`, JSON `{format:"csv"|"geojson", content:string}`. CSV başlıkları teslimat alanlarıyla aynı. GeoJSON FeatureCollection/Point, koordinatlar `[longitude,latitude]`, diğer alanlar `properties`. Her iki yanıt `{rows:[{row,id,status,message}], valid_count, imported_count}`. Satır durumu `valid`, `duplicate` veya `invalid`. Commit aynı içeriği yeniden doğrular, yalnız geçerli kayıtları tek işlemde ekler; yeniden gönderim kopya üretmez. Kapsam limiti 500 satır, 2 MiB.
+- `POST /demo` tarihli sentetik fixture'ı ekler. Var olan çalışma alanını silmez, tekrar çağrıldığında aynı kimlikler çoğalmaz. Yanıt güncel çalışma alanıdır.
+- `POST /routing/snap` giriş `{longitude,latitude}`, yanıt `{status:"snapped"|"unreachable",point:[longitude,latitude]|null, data_date}`.
+- `POST /routing/matrix` ve `POST /routing/geometry` giriş `{points:[[longitude,latitude],...]}`. Matris yanıtı `{distances,durations,data_date}` (metre/saniye, ulaşılmaz hücreler null). Geometri yanıtı `{geometry:LineString|null,data_date}`. Sağlayıcı yoksa 503. Trafik kullanılmaz.
+
+Uygulama gösterimi operasyonel veri, içe aktarılan veri ve sentetik örneği kaynak alanıyla ayırır. Genel API hataları `detail` nesnesiyle makine kodu ve kullanıcıya güvenli mesaj verir. FastAPI alan doğrulama biçimi korunur.
+
+## Phase 3 · çalışma sonuçları
+
+| Kaynak | Operasyon |
+| --- | --- |
+| `POST /runs` | JSON `{revision, algorithm, service_date, time_limit_seconds, fuel_l_per_100_km, fuel_price_try_per_l}`. Algoritma `sequential`, `nearest`, `cvrp` veya `vrptw`. Limit 1–60 sn. Yakıt alanları isteğe bağlı ve birlikte kullanılır. `Idempotency-Key` isteğe bağlı. `202` ve `Location: /api/v1/runs/{id}`. Boş girdi 422, eski revizyon 409. |
+| `GET /runs` | Son çalışmaların en yeni önce dizisi. `id, status, created_at, revision, request, data_date, result, error`. |
+| `GET /runs/{id}` | Aynı şekil. Durum `queued`, `running`, `completed`, `failed`. Başarısız işte `error: {code,message}`. |
+| `GET /runs/{id}/comparison?baseline_id=…` | `{comparable, reason, baseline, candidate, distance_delta_m, distance_delta_percent, duration_delta_seconds, duration_delta_percent, added_assigned_ids, removed_assigned_ids}`. Temel ve aday, çalışma kaydıdır. |
+
+Tamamlanan sonuç `requested_ids, assigned_ids, unassigned, routes, total_distance_m, total_travel_seconds, total_service_seconds, total_duration_seconds, runtime_ms, status, solver_status` içerir. OR-Tools tam kapsama ve kurtarma durumları ayrı kaydedilir. Rota `vehicle_id, stops, distance_m, travel_seconds, service_seconds, duration_seconds, load_units, capacity_units, geometry, fuel_litres, fuel_cost_try` taşır. Durak `delivery_id, arrival_seconds, service_start_seconds, departure_seconds`. Atanmayan `delivery_id, reason`. Yeni sonuçlar `locations:{deliveries,depots}` altında değişmez ad, kimlik ve konum, ayrıca matris özeti, yol kaynağı ve yapılandırılmış grafik kimliğini saklar. Rota geometri yokluğu çalışma metriklerini değiştirmez. Sonuçlar kalkış ve dönüş depolarını içerir. CVRP müşteri zaman penceresini atlayan ayrı kapasite modudur. CVRPTW ve iki referans yöntem müşteri pencerelerine uyar. Karşılaştırma farklı kısıt rejimlerini eşdeğer kabul etmez.
+
+Çalışma kimlikleri UUID, teslimat ve kaynak kimlikleri sabit ASCII. Çalışma zamanı UTC, hizmet günü Europe/Istanbul. Mesafe metre, süre saniye, talep/kapasite birimsiz yük ölçeği. GeoJSON WGS84 ve sıra `[boylam, enlem]`. Farklar aynı istenen ve atanan kimlikler, hizmet günü, kısıt rejimi, yol tarihi/profili ve matris ile hesaplanır. Süre farkı toplam plan süresi üzerinden. Temel sıfırda yüzdelik fark boştur.

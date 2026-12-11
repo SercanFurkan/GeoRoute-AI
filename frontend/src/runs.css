@@ -1,0 +1,224 @@
+.planning-dialog.run-dialog-wide {
+  width: min(100% - 2rem, 49rem);
+}
+
+.run-fuel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--dialog-control);
+  width: fit-content;
+  cursor: pointer;
+}
+
+.run-fuel-toggle input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+  accent-color: var(--color-action);
+}
+
+.planning-dialog__grid[hidden] {
+  display: none;
+}
+
+.run-identity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.run-identity {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 0.25rem;
+  border-top: 1px solid var(--color-divider);
+  padding-block-start: 0.5rem;
+}
+
+.run-identity h3,
+.run-stop-list h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.run-identity p {
+  color: var(--color-secondary);
+}
+
+.run-id {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.run-comparison-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.run-comparison-table :is(th, td) {
+  padding: 0.5rem;
+  border-block-end: 1px solid var(--color-divider);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.run-comparison-table thead th {
+  background: var(--color-subtle);
+}
+
+.run-comparison-table :is(th, td):first-child {
+  width: 31%;
+  text-align: start;
+}
+
+.run-comparison-table :is(th, td):not(:first-child) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-delta-percent {
+  display: inline-block;
+}
+
+.run-assignment-changes,
+.run-route-metrics {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.run-assignment-changes dt,
+.run-route-metrics dt,
+.run-stop-times dt {
+  color: var(--color-secondary);
+}
+
+.run-assignment-changes dd,
+.run-route-metrics dd,
+.run-stop-list li {
+  overflow-wrap: anywhere;
+}
+
+.run-comparison-error {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.run-dialog-footer {
+  justify-content: space-between;
+}
+
+.run-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.planning-dialog .run-preview-actions button[aria-pressed="true"] {
+  border-color: var(--color-action);
+  background: var(--color-hover);
+  color: var(--color-action);
+  font-weight: 600;
+}
+
+.run-route-context {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.run-route-body {
+  min-height: 0;
+  max-height: max(26rem, calc(100dvh - 18rem));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.875rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.run-route-stroke {
+  flex: 0 0 1.25rem;
+  height: 0.1875rem;
+}
+
+.run-route-metrics > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.run-route-metrics dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-stop-list ol {
+  margin-block-start: 0.5rem;
+  padding-inline-start: 1.75rem;
+  list-style: decimal;
+  border-block-start: 1px solid var(--color-divider);
+}
+
+.run-stop-list li {
+  border-block-end: 1px solid var(--color-divider);
+  padding-block: 0.5rem;
+}
+
+.run-stop-list li::marker {
+  color: var(--color-action);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.run-stop-list button {
+  max-width: 100%;
+  padding-inline: 0.375rem;
+  border-color: transparent;
+  text-align: start;
+  color: var(--color-action);
+  text-decoration: underline;
+  text-underline-offset: 0.125rem;
+}
+
+.run-stop-times {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-block: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.run-stop-times dd {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width < 32rem) {
+  .planning-dialog.run-dialog-wide {
+    width: calc(100% - 1rem);
+  }
+
+  .run-identity-grid {
+    gap: 0.75rem;
+  }
+
+  .run-dialog-footer > button:last-child {
+    margin-inline-start: auto;
+  }
+
+  .run-comparison-table :is(th, td) {
+    padding: 0.375rem;
+  }
+}
+
+.run-metadata { padding: .625rem 0 .25rem; border-top: 1px solid var(--color-divider); }
+.run-metadata summary { cursor: pointer; color: var(--color-action); font-weight: 600; }
+.run-metadata[open] summary { margin-bottom: .5rem; }
+.run-delta-percent { white-space: nowrap; }
+.run-assignment-changes { margin-bottom: .375rem; }

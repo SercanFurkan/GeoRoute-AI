@@ -1,0 +1,554 @@
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import type { FeatureCollection, LineString, Point } from "geojson";
+import {
+  LngLatBounds,
+  Map,
+  Marker,
+  Popup,
+  ScaleControl,
+  setWorkerUrl,
+  type ExpressionSpecification,
+  type GeoJSONSource,
+  type MapGeoJSONFeature,
+  type MapMouseEvent,
+  type StyleSpecification,
+} from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import "./map.css";
+
+setWorkerUrl(workerUrl);
+
+export interface MapPoint {
+  id: string;
+  name: string;
+  longitude: number;
+  latitude: number;
+  kind: "delivery" | "depot";
+  source?: string;
+  order?: number;
+  routeColor?: string;
+  unassigned?: boolean;
+}
+
+export interface MapRoute {
+  id: string;
+  geometry: LineString;
+  color: string;
+  name: string;
+  source?: "road-network" | "schematic";
+}
+
+type PointIdentity = Pick<MapPoint, "id" | "kind">;
+
+interface MapWorkspaceProps {
+  points?: readonly MapPoint[];
+  routes?: readonly MapRoute[];
+  selectedPoint?: PointIdentity | string | null;
+  selectedRoute?: string | null;
+  onSelectPoint?: (point: MapPoint) => void;
+  onSelectRoute?: (routeId: string) => void;
+  focusRequest?: { pointId: string; serial: number; kind?: MapPoint["kind"] } | null;
+}
+
+const ankara: [longitude: number, latitude: number] = [32.8597, 39.9334];
+const initialZoom = 10;
+const minZoom = 3;
+const maxZoom = 18;
+const localStyleUrl = "/basemap/style.json";
+const styleUrl = import.meta.env.VITE_MAP_STYLE_URL?.trim() || localStyleUrl;
+const pointSource = "georoute-planning-points";
+const routeSource = "georoute-planning-routes";
+const pointLayers = ["georoute-delivery", "georoute-depot"];
+const routeLayers = ["georoute-route-path", "georoute-schematic-path"];
+const emptyPoints: readonly MapPoint[] = [];
+const emptyRoutes: readonly MapRoute[] = [];
+const coordinateFormat = new Intl.NumberFormat("tr-TR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const zoomFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
+
+type MapState = "loading" | "available" | "unavailable";
+type Basemap = "loading" | "configured" | "failed";
+
+const basemapText: Record<Basemap, string> = {
+  loading: "Altlık yükleniyor",
+  configured: styleUrl === localStyleUrl ? "Yerel Ankara altlığı" : "Yapılandırılan altlık",
+  failed: "Altlık yüklenemedi",
+};
+
+function pointKey({ kind, id }: PointIdentity) {
+  return `${kind}:${id}`;
+}
+
+function pointsGeoJson(points: readonly MapPoint[], selected: MapPoint | null): FeatureCollection<Point> {
+  return {
+    type: "FeatureCollection",
+    features: points.map((point) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [point.longitude, point.latitude] },
+      properties: {
+        key: pointKey(point),
+        kind: point.kind,
+        selected: point === selected,
+        color: point.routeColor && point.order ? point.routeColor : null,
+        unassigned: Boolean(point.unassigned),
+      },
+    })),
+  };
+}
+
+function routesGeoJson(routes: readonly MapRoute[], selected: string | null): FeatureCollection<LineString> {
+  return {
+    type: "FeatureCollection",
+    features: routes.map((route) => ({
+      type: "Feature",
+      geometry: route.geometry,
+      properties: {
+        key: route.id,
+        color: route.color,
+        schematic: route.source === "schematic",
+        selected: route.id === selected,
+      },
+    })),
+  };
+}
+
+function addPlanningLayers(map: Map, container: HTMLElement) {
+  const tokens = getComputedStyle(container);
+  const ink = tokens.getPropertyValue("--color-ink").trim();
+  const action = tokens.getPropertyValue("--color-action").trim();
+  const warning = tokens.getPropertyValue("--workspace-warning").trim() || "#744313";
+  const base = tokens.getPropertyValue("--color-base").trim();
+  const selected: ExpressionSpecification = ["boolean", ["get", "selected"], false];
+  const hovered: ExpressionSpecification = ["boolean", ["feature-state", "hovered"], false];
+
+  map.addSource(routeSource, { type: "geojson", data: routesGeoJson(emptyRoutes, null), promoteId: "key" });
+  map.addSource(pointSource, { type: "geojson", data: pointsGeoJson(emptyPoints, null), promoteId: "key" });
+
+  map.addLayer({
+    id: "georoute-route-casing",
+    type: "line",
+    source: routeSource,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": base,
+      "line-width": ["case", selected, 9, hovered, 8, 6],
+    },
+  });
+
+  routeLayers.forEach((id, index) => {
+    map.addLayer({
+      id,
+      type: "line",
+      source: routeSource,
+      filter: ["==", ["get", "schematic"], index === 1],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": ["get", "color"],
+        "line-width": ["case", selected, 5, hovered, 4, 3],
+        ...(index === 1 ? { "line-dasharray": [2, 2] } : {}),
+      },
+    });
+  });
+
+  map.addLayer({
+    id: "georoute-point-selection",
+    type: "circle",
+    source: pointSource,
+    filter: ["==", ["get", "selected"], true],
+    paint: {
+      "circle-color": base,
+      "circle-radius": 12,
+      "circle-stroke-color": ink,
+      "circle-stroke-width": 2,
+    },
+  });
+
+  map.addLayer({
+    id: pointLayers[0],
+    type: "circle",
+    source: pointSource,
+    filter: ["==", ["get", "kind"], "delivery"],
+    layout: { "circle-sort-key": ["case", selected, 1, 0] },
+    paint: {
+      "circle-color": ["case", ["boolean", ["get", "unassigned"], false], base, ["coalesce", ["get", "color"], action]],
+      "circle-radius": ["case", selected, 7, hovered, 7, 5],
+      "circle-stroke-color": ["case", ["boolean", ["get", "unassigned"], false], warning, base],
+      "circle-stroke-width": 2,
+    },
+  });
+
+  const pixelSize = 22;
+  const pixels = new Uint8Array(pixelSize * pixelSize * 4);
+  const color = ink.replace("#", "");
+  for (let y = 0; y < pixelSize; y++) {
+    for (let x = 0; x < pixelSize; x++) {
+      const fill = x >= 3 && x < pixelSize - 3 && y >= 3 && y < pixelSize - 3;
+      const channel = (index: number) => fill ? Number.parseInt(color.slice(index, index + 2), 16) : 255;
+      pixels.set([channel(0), channel(2), channel(4), 255], (y * pixelSize + x) * 4);
+    }
+  }
+  map.addImage("georoute-depot-square", { width: pixelSize, height: pixelSize, data: pixels }, { pixelRatio: 2 });
+  map.addLayer({
+    id: pointLayers[1],
+    type: "symbol",
+    source: pointSource,
+    filter: ["==", ["get", "kind"], "depot"],
+    layout: {
+      "icon-image": "georoute-depot-square",
+      "icon-size": ["case", selected, 1.35, 1],
+      "icon-overlap": "always",
+      "icon-ignore-placement": true,
+    },
+  });
+}
+
+function pointHit(map: Map, event: MapMouseEvent): MapGeoJSONFeature | undefined {
+  const { x, y } = event.point;
+  const layers = pointLayers.filter((layer) => map.getLayer(layer));
+  if (!layers.length) return;
+  const features = map.queryRenderedFeatures([[x - 12, y - 12], [x + 12, y + 12]], { layers });
+  let nearest: MapGeoJSONFeature | undefined;
+  let distance = Number.POSITIVE_INFINITY;
+  for (const feature of features) {
+    if (feature.geometry.type !== "Point") continue;
+    const [longitude, latitude] = feature.geometry.coordinates;
+    const center = map.project([longitude, latitude]);
+    const nextDistance = center.dist(event.point);
+    if (nextDistance < distance) {
+      distance = nextDistance;
+      nearest = feature;
+    }
+  }
+  return nearest;
+}
+
+function routeHit(map: Map, event: MapMouseEvent): MapGeoJSONFeature | undefined {
+  const { x, y } = event.point;
+  const layers = routeLayers.filter((layer) => map.getLayer(layer));
+  return layers.length ? map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers })[0] : undefined;
+}
+
+export function MapWorkspace({
+  points = emptyPoints,
+  routes = emptyRoutes,
+  selectedPoint = null,
+  selectedRoute = null,
+  onSelectPoint,
+  onSelectRoute,
+  focusRequest,
+}: MapWorkspaceProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<Map | null>(null);
+  const appliedFocus = useRef<number | null>(null);
+  const [mapState, setMapState] = useState<MapState>("loading");
+  const [basemap, setBasemap] = useState<Basemap>("loading");
+  const [basemapDate, setBasemapDate] = useState<string>();
+  const [camera, setCamera] = useState({ longitude: ankara[0], latitude: ankara[1], zoom: initialZoom });
+  const pointIndex = useMemo(() => new globalThis.Map(points.map((point) => [pointKey(point), point])), [points]);
+  const routeIndex = useMemo(() => new globalThis.Map(routes.map((route) => [route.id, route])), [routes]);
+  const activePoint = typeof selectedPoint === "string"
+    ? pointIndex.get(selectedPoint) ?? points.find((point) => point.id === selectedPoint) ?? null
+    : selectedPoint && pointIndex.get(pointKey(selectedPoint)) || null;
+  const activeRoute = selectedRoute && routeIndex.get(selectedRoute);
+  const pointsData = useMemo(() => pointsGeoJson(points, activePoint), [points, activePoint]);
+  const routesData = useMemo(() => routesGeoJson(routes, selectedRoute), [routes, selectedRoute]);
+
+  const refreshOverlays = useEffectEvent((map: Map) => {
+    map.getSource<GeoJSONSource>(pointSource)?.setData(pointsData);
+    map.getSource<GeoJSONSource>(routeSource)?.setData(routesData);
+  });
+
+  const getHit = useEffectEvent((map: Map, event: MapMouseEvent) => {
+    const feature = (onSelectPoint && pointHit(map, event)) || (onSelectRoute && routeHit(map, event));
+    if (!feature || typeof feature.id !== "string") return;
+    const point = feature.source === pointSource ? pointIndex.get(feature.id) : undefined;
+    const route = feature.source === routeSource ? routeIndex.get(feature.id) : undefined;
+    if (point) return { feature, item: point, type: "point" as const };
+    if (route) return { feature, item: route, type: "route" as const };
+  });
+
+  const selectHit = useEffectEvent((map: Map, event: MapMouseEvent) => {
+    const hit = getHit(map, event);
+    if (hit?.type === "point") onSelectPoint?.(hit.item);
+    else if (hit?.type === "route") onSelectRoute?.(hit.item.id);
+    else map.jumpTo({ center: event.lngLat });
+  });
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const land = getComputedStyle(container).getPropertyValue("--color-map-land").trim();
+    const offlineStyle: StyleSpecification = {
+      version: 8,
+      sources: {},
+      layers: [{ id: "background", type: "background", paint: { "background-color": land } }],
+    };
+
+    let map: Map;
+    try {
+      map = new Map({
+        container,
+        style: styleUrl,
+        center: ankara,
+        zoom: initialZoom,
+        minZoom,
+        maxZoom,
+        maxPitch: 0,
+        dragRotate: false,
+        doubleClickZoom: false,
+        pitchWithRotate: false,
+        scrollZoom: false,
+        attributionControl: { compact: false },
+      });
+    } catch {
+      setMapState("unavailable");
+      return;
+    }
+
+    mapRef.current = map;
+    const canvas = map.getCanvas();
+    canvas.setAttribute("aria-label", "Etkileşimli harita");
+    canvas.setAttribute("aria-describedby", "map-instructions");
+    map.keyboard.disableRotation();
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
+
+    const hover = new Popup({
+      className: "planning-map-tooltip",
+      closeButton: false,
+      closeOnClick: false,
+      focusAfterOpen: false,
+      maxWidth: "min(16rem, 65vw)",
+      offset: 12,
+    });
+    let hovered: MapGeoJSONFeature | undefined;
+
+    function clearHover() {
+      if (hovered && map.getSource(hovered.source)) {
+        map.removeFeatureState({ source: hovered.source, id: hovered.id }, "hovered");
+      }
+      hovered = undefined;
+      canvas.style.cursor = "";
+      hover.remove();
+    }
+
+    let fallback = false;
+
+    function useOfflineStyle() {
+      if (fallback) return;
+      fallback = true;
+      clearHover();
+      setBasemap("failed");
+      map.setStyle(offlineStyle, { diff: false });
+    }
+
+    const styleDeadline = window.setTimeout(useOfflineStyle, 8_000);
+    map.on("style.load", () => {
+      window.clearTimeout(styleDeadline);
+      const metadata = map.getStyle().metadata;
+      const date = metadata && typeof metadata === "object" && "georoute:dataDate" in metadata
+        ? metadata["georoute:dataDate"]
+        : undefined;
+      if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        setBasemapDate(date.split("-").reverse().join("."));
+      }
+      addPlanningLayers(map, container);
+      refreshOverlays(map);
+      setMapState("available");
+      if (!fallback) setBasemap("configured");
+    });
+    let disposed = false;
+    map.on("error", (event) => {
+      const sourceId = "sourceId" in event ? event.sourceId : null;
+      if (sourceId === pointSource || sourceId === routeSource) return;
+      // Validation can emit an error while MapLibre is still installing the current style.
+      queueMicrotask(() => {
+        if (!disposed) useOfflineStyle();
+      });
+    });
+    map.on("webglcontextlost", () => setMapState("unavailable"));
+    map.on("moveend", () => {
+      const center = map.getCenter().wrap();
+      setCamera({ longitude: center.lng, latitude: center.lat, zoom: map.getZoom() });
+    });
+    map.on("movestart", clearHover);
+    map.on("click", (event) => {
+      clearHover();
+      selectHit(map, event);
+    });
+    map.on("mousemove", (event) => {
+      const hit = getHit(map, event);
+      if (!hit) {
+        clearHover();
+        return;
+      }
+      if (hovered?.id !== hit.feature.id || hovered?.source !== hit.feature.source) {
+        clearHover();
+        hovered = hit.feature;
+        map.setFeatureState({ source: hovered.source, id: hovered.id }, { hovered: true });
+        canvas.style.cursor = "pointer";
+        hover.setText(hit.item.name);
+      }
+      hover.setLngLat(hit.type === "point"
+        ? [hit.item.longitude, hit.item.latitude]
+        : event.lngLat);
+      if (!hover.isOpen()) hover.addTo(map);
+    });
+    map.on("mouseout", clearHover);
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(styleDeadline);
+      hover.remove();
+      mapRef.current = null;
+      map.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map) refreshOverlays(map);
+  }, [pointsData, routesData]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mapState !== "available") return;
+    const markers = points.flatMap((point) => {
+      if (point.order === undefined) return [];
+      const element = document.createElement("span");
+      element.className = "map-stop-order";
+      element.style.backgroundColor = point.routeColor ?? "#0d574a";
+      element.textContent = String(point.order);
+      element.setAttribute("aria-hidden", "true");
+      return [new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(map)];
+    });
+    return () => markers.forEach((marker) => marker.remove());
+  }, [mapState, points]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mapState !== "available" || !focusRequest || appliedFocus.current === focusRequest.serial) return;
+    const point = focusRequest.kind
+      ? pointIndex.get(pointKey({ kind: focusRequest.kind, id: focusRequest.pointId }))
+      : points.find((entry) => entry.id === focusRequest.pointId);
+    if (!point) return;
+    appliedFocus.current = focusRequest.serial;
+    map.resize();
+    map.jumpTo({
+      center: [point.longitude, point.latitude],
+      zoom: Math.max(map.getZoom(), 14),
+    });
+  }, [focusRequest, mapState, pointIndex, points]);
+
+  function changeZoom(step: number) {
+    const map = mapRef.current;
+    if (map) map.jumpTo({ zoom: map.getZoom() + step });
+  }
+
+  function resetCamera() {
+    mapRef.current?.jumpTo({ center: ankara, zoom: initialZoom });
+  }
+
+  function fitVisible() {
+    const map = mapRef.current;
+    if (!map) return;
+    const bounds = new LngLatBounds();
+    const matchingRoute = routes.find((route) => route.id === selectedRoute);
+    const visibleRoutes = matchingRoute ? [matchingRoute] : routes;
+    if (visibleRoutes.length) {
+      for (const { geometry } of visibleRoutes) {
+        for (const [longitude, latitude] of geometry.coordinates) bounds.extend([longitude, latitude]);
+      }
+    } else {
+      for (const { longitude, latitude } of points) bounds.extend([longitude, latitude]);
+    }
+    if (!bounds.isEmpty()) {
+      const wide = map.getContainer().clientWidth >= 640;
+      map.fitBounds(bounds, { padding: { top: 40, right: wide ? 148 : 48, bottom: 46, left: 40 }, maxZoom: 14, duration: 0 });
+    }
+  }
+
+  const mapAvailable = mapState === "available";
+  const latitude = `${coordinateFormat.format(Math.abs(camera.latitude))}° ${camera.latitude < 0 ? "G" : "K"}`;
+  const longitude = `${coordinateFormat.format(Math.abs(camera.longitude))}° ${camera.longitude < 0 ? "B" : "D"}`;
+  const showEmptyFallback = mapAvailable && basemap === "failed" && points.length === 0 && routes.length === 0;
+
+  return (
+    <section className="map-panel" aria-labelledby="map-title">
+      <header className="map-panel-header">
+        <h2 id="map-title">Harita</h2>
+        {points.length > 0 && (
+          <ul className="planning-map-legend" aria-label="Harita işaretleri">
+            {points.some((point) => point.kind === "delivery") && <li data-marker="delivery">Teslimat</li>}
+            {points.some((point) => point.kind === "depot") && <li data-marker="depot">Depo</li>}
+            {points.some((point) => point.unassigned) && <li data-marker="unassigned">Atanamadı</li>}
+          </ul>
+        )}
+      </header>
+
+      <div className="map-surface">
+        <div ref={containerRef} className="map-canvas planning-map-canvas" />
+        {mapAvailable && (
+          <div className="map-controls" role="group" aria-label="Harita denetimleri">
+            <button type="button" onClick={() => changeZoom(1)} aria-label="Yakınlaştır" title="Yakınlaştır"
+              aria-disabled={camera.zoom >= maxZoom}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg>
+            </button>
+            <button type="button" onClick={() => changeZoom(-1)} aria-label="Uzaklaştır" title="Uzaklaştır"
+              aria-disabled={camera.zoom <= minZoom}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+            </button>
+            <button className="reset-camera" type="button" onClick={resetCamera}>
+              Ankara’ya dön
+            </button>
+            {(routes.length > 0 || points.length > 0) && <button className="reset-camera" type="button" onClick={fitVisible}>
+              Görünüme sığdır
+            </button>}
+          </div>
+        )}
+
+        {(!mapAvailable || showEmptyFallback) && (
+          <div className="map-notice">
+            {showEmptyFallback && <span className="map-crosshair" aria-hidden="true" />}
+            <p>
+              {mapState === "loading" && "Harita hazırlanıyor"}
+              {mapState === "unavailable" && "Harita görüntülenemiyor"}
+              {showEmptyFallback && "Harita altlığı yüklenemedi"}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <footer className="map-panel-footer">
+        {mapAvailable && (
+          <p className="camera-position" data-testid="camera-position">
+            <span>Merkez {latitude}, {longitude}</span>
+            <span>Yakınlaştırma {zoomFormat.format(camera.zoom)}</span>
+          </p>
+        )}
+        <ul className="map-provenance" aria-label="Harita veri kaynakları">
+          <li>{basemapText[basemap]}{basemap === "configured" && basemapDate && ` · ${basemapDate}`}</li>
+          {routes.length === 0 && <li>Rota verisi yok</li>}
+          {routes.some((route) => route.source === "road-network") && <li>Rota: Yol ağı</li>}
+          {routes.some((route) => route.source === "schematic") && <li>Rota: Şematik</li>}
+          {routes.some((route) => !route.source) && <li>Rota kaynağı belirtilmedi</li>}
+        </ul>
+      </footer>
+      <div className="map-instructions planning-map-instructions" id="map-instructions">
+        {activePoint ? (
+          <span className="planning-map-selection">
+            {activePoint.kind === "depot" ? "Seçili depo" : "Seçili teslimat"} · {activePoint.name}
+            {activePoint.source === "synthetic" ? " (Örnek veri)" : ""}
+          </span>
+        ) : activeRoute ? (
+          <span className="planning-map-selection">Seçili rota · {activeRoute.name}</span>
+        ) : mapAvailable && (
+          "Kayıtları haritadan veya listeden seçin. Harita odaktayken ok tuşlarıyla gezinin."
+        )}
+      </div>
+    </section>
+  );
+}

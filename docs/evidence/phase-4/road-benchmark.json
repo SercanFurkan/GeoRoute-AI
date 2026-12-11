@@ -1,0 +1,2353 @@
+{
+  "captured_at": "2026-12-11T15:37:44.956380+00:00",
+  "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+  "python": "3.13.2",
+  "ortools": "9.15.6755",
+  "source": "local-osrm-mld-car",
+  "road_data_date": "2024-02-16",
+  "traffic": "not_used",
+  "seed": 20261211,
+  "time_limit_seconds": 5,
+  "scenarios": [
+    {
+      "deliveries": 10,
+      "vehicles": 1,
+      "fixture_sha256": "e3e1087e2e19f32aff625d5b05fc32147839fc18b55abdd536159a93397ca842",
+      "matrix_sha256": "6a29bd2cee2a01316b3e6cb4de4df49d444b3969c6a63340cd172888c867a440",
+      "matrix_ms": 36.05,
+      "runs": [
+        {
+          "status": "complete",
+          "solver_status": "HEURISTIC_COMPLETE",
+          "total_distance_m": 85058,
+          "total_travel_seconds": 6209,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 14074,
+          "runtime_ms": 0.115,
+          "repeat": 1,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "HEURISTIC_COMPLETE",
+          "total_distance_m": 73938,
+          "total_travel_seconds": 5378,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 13857,
+          "runtime_ms": 0.088,
+          "repeat": 1,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 68615,
+          "total_travel_seconds": 5151,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 8751,
+          "runtime_ms": 30.252,
+          "repeat": 1,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 68615,
+          "total_travel_seconds": 5151,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 13455,
+          "runtime_ms": 1.629,
+          "repeat": 1,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "HEURISTIC_COMPLETE",
+          "total_distance_m": 73938,
+          "total_travel_seconds": 5378,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 13857,
+          "runtime_ms": 0.071,
+          "repeat": 2,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 68615,
+          "total_travel_seconds": 5151,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 8751,
+          "runtime_ms": 1.536,
+          "repeat": 2,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 68615,
+          "total_travel_seconds": 5151,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 13455,
+          "runtime_ms": 1.48,
+          "repeat": 2,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "HEURISTIC_COMPLETE",
+          "total_distance_m": 85058,
+          "total_travel_seconds": 6209,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 14074,
+          "runtime_ms": 0.054,
+          "repeat": 2,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 68615,
+          "total_travel_seconds": 5151,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 8751,
+          "runtime_ms": 1.454,
+          "repeat": 3,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 68615,
+          "total_travel_seconds": 5151,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 13455,
+          "runtime_ms": 1.485,
+          "repeat": 3,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "HEURISTIC_COMPLETE",
+          "total_distance_m": 85058,
+          "total_travel_seconds": 6209,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 14074,
+          "runtime_ms": 0.056,
+          "repeat": 3,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        },
+        {
+          "status": "complete",
+          "solver_status": "HEURISTIC_COMPLETE",
+          "total_distance_m": 73938,
+          "total_travel_seconds": 5378,
+          "total_service_seconds": 3600,
+          "total_duration_seconds": 13857,
+          "runtime_ms": 0.065,
+          "repeat": 3,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 10,
+          "assigned_sha256": "ba659b0a268f17e6dbaddea2df46105b27560b50dc219a948b139b9be0dfa299",
+          "unassigned": 0,
+          "constraint_violations": 0,
+          "vehicles_used": 1,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.3833
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "deliveries": 50,
+      "vehicles": 3,
+      "fixture_sha256": "c6d4f77fd579d147603d3d5c995421fd2f9b60720e82b517e1d031a85444d1b2",
+      "matrix_sha256": "4987c2d45457a944952d9dd06e6d62d3f16c4d910093564f0b89eb89c3baea8c",
+      "matrix_ms": 72.74,
+      "runs": [
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 167379,
+          "total_travel_seconds": 13078,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 40235,
+          "runtime_ms": 0.878,
+          "repeat": 1,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.975
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.1
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 151380,
+          "total_travel_seconds": 11840,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 43095,
+          "runtime_ms": 1.002,
+          "repeat": 1,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.9917
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.0833
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 109648,
+          "total_travel_seconds": 9005,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 27005,
+          "runtime_ms": 34.152,
+          "repeat": 1,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.8583
+            ],
+            [
+              "ANK-V-02",
+              0.7833
+            ],
+            [
+              "ANK-V-03",
+              0.4333
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 109648,
+          "total_travel_seconds": 9005,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 35968,
+          "runtime_ms": 29.377,
+          "repeat": 1,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.8583
+            ],
+            [
+              "ANK-V-02",
+              0.7833
+            ],
+            [
+              "ANK-V-03",
+              0.4333
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 151380,
+          "total_travel_seconds": 11840,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 43095,
+          "runtime_ms": 0.847,
+          "repeat": 2,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.9917
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.0833
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 109648,
+          "total_travel_seconds": 9005,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 27005,
+          "runtime_ms": 28.122,
+          "repeat": 2,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.8583
+            ],
+            [
+              "ANK-V-02",
+              0.7833
+            ],
+            [
+              "ANK-V-03",
+              0.4333
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 109648,
+          "total_travel_seconds": 9005,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 35968,
+          "runtime_ms": 28.693,
+          "repeat": 2,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.8583
+            ],
+            [
+              "ANK-V-02",
+              0.7833
+            ],
+            [
+              "ANK-V-03",
+              0.4333
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 167379,
+          "total_travel_seconds": 13078,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 40235,
+          "runtime_ms": 0.719,
+          "repeat": 2,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.975
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.1
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 109648,
+          "total_travel_seconds": 9005,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 27005,
+          "runtime_ms": 29.96,
+          "repeat": 3,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.8583
+            ],
+            [
+              "ANK-V-02",
+              0.7833
+            ],
+            [
+              "ANK-V-03",
+              0.4333
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 109648,
+          "total_travel_seconds": 9005,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 35968,
+          "runtime_ms": 28.902,
+          "repeat": 3,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.8583
+            ],
+            [
+              "ANK-V-02",
+              0.7833
+            ],
+            [
+              "ANK-V-03",
+              0.4333
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 167379,
+          "total_travel_seconds": 13078,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 40235,
+          "runtime_ms": 0.699,
+          "repeat": 3,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.975
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.1
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 151380,
+          "total_travel_seconds": 11840,
+          "total_service_seconds": 18000,
+          "total_duration_seconds": 43095,
+          "runtime_ms": 0.847,
+          "repeat": 3,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 48,
+          "assigned_sha256": "f8cd61030b788872e3edf89c94b6eb5360ce61d9bde4be57f803ffd8a9f23c5b",
+          "unassigned": 2,
+          "constraint_violations": 0,
+          "vehicles_used": 3,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.9917
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.0833
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "deliveries": 100,
+      "vehicles": 5,
+      "fixture_sha256": "b9360dadea33744fe188eabdb5c8ec48509409fc04be1f694c9b7bc92ead40c6",
+      "matrix_sha256": "b7022086efc5af041f16554a02ba3e63383ee289a18514a77ecf98778963b5f9",
+      "matrix_ms": 155.47,
+      "runs": [
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 286234,
+          "total_travel_seconds": 24792,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 73373,
+          "runtime_ms": 3.31,
+          "repeat": 1,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.9917
+            ],
+            [
+              "ANK-V-02",
+              0.9917
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              0.9917
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 201605,
+          "total_travel_seconds": 16206,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 66083,
+          "runtime_ms": 3.119,
+          "repeat": 1,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              0.975
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 182554,
+          "total_travel_seconds": 15262,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 48142,
+          "runtime_ms": 79.609,
+          "repeat": 1,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-02",
+              0.975
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 182554,
+          "total_travel_seconds": 15262,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 62389,
+          "runtime_ms": 70.1,
+          "repeat": 1,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-02",
+              0.975
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 201605,
+          "total_travel_seconds": 16206,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 66083,
+          "runtime_ms": 3.045,
+          "repeat": 2,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              0.975
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 182554,
+          "total_travel_seconds": 15262,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 48142,
+          "runtime_ms": 73.765,
+          "repeat": 2,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-02",
+              0.975
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 182554,
+          "total_travel_seconds": 15262,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 62389,
+          "runtime_ms": 71.041,
+          "repeat": 2,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-02",
+              0.975
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 286234,
+          "total_travel_seconds": 24792,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 73373,
+          "runtime_ms": 2.401,
+          "repeat": 2,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.9917
+            ],
+            [
+              "ANK-V-02",
+              0.9917
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              0.9917
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 182554,
+          "total_travel_seconds": 15262,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 48142,
+          "runtime_ms": 71.079,
+          "repeat": 3,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-02",
+              0.975
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_SUCCESS",
+          "total_distance_m": 182554,
+          "total_travel_seconds": 15262,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 62389,
+          "runtime_ms": 69.5,
+          "repeat": 3,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-02",
+              0.975
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 286234,
+          "total_travel_seconds": 24792,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 73373,
+          "runtime_ms": 2.339,
+          "repeat": 3,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              0.9917
+            ],
+            [
+              "ANK-V-02",
+              0.9917
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              0.9917
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 201605,
+          "total_travel_seconds": 16206,
+          "total_service_seconds": 32880,
+          "total_duration_seconds": 66083,
+          "runtime_ms": 2.93,
+          "repeat": 3,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 95,
+          "assigned_sha256": "d3a8c53d3ca3b4878af817b2fe950f13d2faaeb6c35f1f3eb8ab850a69b5217e",
+          "unassigned": 5,
+          "constraint_violations": 0,
+          "vehicles_used": 4,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              0.9833
+            ],
+            [
+              "ANK-V-04",
+              0.975
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "deliveries": 500,
+      "vehicles": 25,
+      "fixture_sha256": "8df92786e645252f348ae5002fa72fdea9898f80912db951c99486a6ff5107c8",
+      "matrix_sha256": "d123d582232a37a7ba565f9525320751720a3027f3f17d851377713f789c5459",
+      "matrix_ms": 1597.41,
+      "runs": [
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 1230904,
+          "total_travel_seconds": 108040,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 351047,
+          "runtime_ms": 55.282,
+          "repeat": 1,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              1.0
+            ],
+            [
+              "ANK-V-04",
+              0.975
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ],
+            [
+              "ANK-V-06",
+              1.0
+            ],
+            [
+              "ANK-V-07",
+              0.975
+            ],
+            [
+              "ANK-V-08",
+              1.0
+            ],
+            [
+              "ANK-V-09",
+              1.0
+            ],
+            [
+              "ANK-V-10",
+              1.0
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              1.0
+            ],
+            [
+              "ANK-V-13",
+              1.0
+            ],
+            [
+              "ANK-V-14",
+              0.975
+            ],
+            [
+              "ANK-V-15",
+              1.0
+            ],
+            [
+              "ANK-V-16",
+              0.9917
+            ],
+            [
+              "ANK-V-17",
+              1.0
+            ],
+            [
+              "ANK-V-18",
+              0.975
+            ],
+            [
+              "ANK-V-19",
+              1.0
+            ],
+            [
+              "ANK-V-20",
+              0.975
+            ],
+            [
+              "ANK-V-21",
+              0.2083
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 651537,
+          "total_travel_seconds": 50461,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 297330,
+          "runtime_ms": 70.124,
+          "repeat": 1,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              0.9833
+            ],
+            [
+              "ANK-V-03",
+              0.9917
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ],
+            [
+              "ANK-V-06",
+              0.9833
+            ],
+            [
+              "ANK-V-07",
+              0.9917
+            ],
+            [
+              "ANK-V-08",
+              1.0
+            ],
+            [
+              "ANK-V-09",
+              0.9917
+            ],
+            [
+              "ANK-V-10",
+              1.0
+            ],
+            [
+              "ANK-V-11",
+              1.0
+            ],
+            [
+              "ANK-V-12",
+              1.0
+            ],
+            [
+              "ANK-V-13",
+              1.0
+            ],
+            [
+              "ANK-V-14",
+              0.9917
+            ],
+            [
+              "ANK-V-15",
+              0.9917
+            ],
+            [
+              "ANK-V-16",
+              1.0
+            ],
+            [
+              "ANK-V-17",
+              1.0
+            ],
+            [
+              "ANK-V-18",
+              0.9833
+            ],
+            [
+              "ANK-V-19",
+              1.0
+            ],
+            [
+              "ANK-V-20",
+              0.975
+            ],
+            [
+              "ANK-V-21",
+              0.1833
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED",
+          "total_distance_m": 577837,
+          "total_travel_seconds": 45583,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 212023,
+          "runtime_ms": 1743.035,
+          "repeat": 1,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-05",
+              0.9833
+            ],
+            [
+              "ANK-V-06",
+              0.975
+            ],
+            [
+              "ANK-V-07",
+              0.9583
+            ],
+            [
+              "ANK-V-08",
+              0.825
+            ],
+            [
+              "ANK-V-09",
+              0.925
+            ],
+            [
+              "ANK-V-10",
+              0.9917
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              0.9917
+            ],
+            [
+              "ANK-V-13",
+              0.9833
+            ],
+            [
+              "ANK-V-14",
+              1.0
+            ],
+            [
+              "ANK-V-15",
+              0.9333
+            ],
+            [
+              "ANK-V-16",
+              0.975
+            ],
+            [
+              "ANK-V-17",
+              0.9833
+            ],
+            [
+              "ANK-V-18",
+              0.9583
+            ],
+            [
+              "ANK-V-19",
+              0.9917
+            ],
+            [
+              "ANK-V-20",
+              1.0
+            ],
+            [
+              "ANK-V-21",
+              0.7417
+            ],
+            [
+              "ANK-V-22",
+              0.9917
+            ],
+            [
+              "ANK-V-23",
+              0.925
+            ],
+            [
+              "ANK-V-24",
+              0.9417
+            ],
+            [
+              "ANK-V-25",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED",
+          "total_distance_m": 576864,
+          "total_travel_seconds": 45510,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 295803,
+          "runtime_ms": 1751.453,
+          "repeat": 1,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-05",
+              1.0
+            ],
+            [
+              "ANK-V-06",
+              0.9917
+            ],
+            [
+              "ANK-V-07",
+              0.9583
+            ],
+            [
+              "ANK-V-08",
+              0.825
+            ],
+            [
+              "ANK-V-09",
+              0.8917
+            ],
+            [
+              "ANK-V-10",
+              0.9917
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              0.9917
+            ],
+            [
+              "ANK-V-13",
+              0.9833
+            ],
+            [
+              "ANK-V-14",
+              1.0
+            ],
+            [
+              "ANK-V-15",
+              0.9333
+            ],
+            [
+              "ANK-V-16",
+              0.975
+            ],
+            [
+              "ANK-V-17",
+              0.9833
+            ],
+            [
+              "ANK-V-18",
+              0.9917
+            ],
+            [
+              "ANK-V-19",
+              0.9583
+            ],
+            [
+              "ANK-V-20",
+              1.0
+            ],
+            [
+              "ANK-V-21",
+              0.7417
+            ],
+            [
+              "ANK-V-22",
+              0.9917
+            ],
+            [
+              "ANK-V-23",
+              0.925
+            ],
+            [
+              "ANK-V-24",
+              0.9417
+            ],
+            [
+              "ANK-V-25",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 651537,
+          "total_travel_seconds": 50461,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 297330,
+          "runtime_ms": 86.501,
+          "repeat": 2,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              0.9833
+            ],
+            [
+              "ANK-V-03",
+              0.9917
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ],
+            [
+              "ANK-V-06",
+              0.9833
+            ],
+            [
+              "ANK-V-07",
+              0.9917
+            ],
+            [
+              "ANK-V-08",
+              1.0
+            ],
+            [
+              "ANK-V-09",
+              0.9917
+            ],
+            [
+              "ANK-V-10",
+              1.0
+            ],
+            [
+              "ANK-V-11",
+              1.0
+            ],
+            [
+              "ANK-V-12",
+              1.0
+            ],
+            [
+              "ANK-V-13",
+              1.0
+            ],
+            [
+              "ANK-V-14",
+              0.9917
+            ],
+            [
+              "ANK-V-15",
+              0.9917
+            ],
+            [
+              "ANK-V-16",
+              1.0
+            ],
+            [
+              "ANK-V-17",
+              1.0
+            ],
+            [
+              "ANK-V-18",
+              0.9833
+            ],
+            [
+              "ANK-V-19",
+              1.0
+            ],
+            [
+              "ANK-V-20",
+              0.975
+            ],
+            [
+              "ANK-V-21",
+              0.1833
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED",
+          "total_distance_m": 577639,
+          "total_travel_seconds": 45552,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 211992,
+          "runtime_ms": 1749.709,
+          "repeat": 2,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-05",
+              0.9833
+            ],
+            [
+              "ANK-V-06",
+              0.975
+            ],
+            [
+              "ANK-V-07",
+              0.9583
+            ],
+            [
+              "ANK-V-08",
+              0.825
+            ],
+            [
+              "ANK-V-09",
+              0.925
+            ],
+            [
+              "ANK-V-10",
+              0.9917
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              0.9917
+            ],
+            [
+              "ANK-V-13",
+              0.9833
+            ],
+            [
+              "ANK-V-14",
+              1.0
+            ],
+            [
+              "ANK-V-15",
+              0.9333
+            ],
+            [
+              "ANK-V-16",
+              0.975
+            ],
+            [
+              "ANK-V-17",
+              0.9833
+            ],
+            [
+              "ANK-V-18",
+              0.9917
+            ],
+            [
+              "ANK-V-19",
+              0.9583
+            ],
+            [
+              "ANK-V-20",
+              1.0
+            ],
+            [
+              "ANK-V-21",
+              0.7417
+            ],
+            [
+              "ANK-V-22",
+              0.9917
+            ],
+            [
+              "ANK-V-23",
+              0.925
+            ],
+            [
+              "ANK-V-24",
+              0.9417
+            ],
+            [
+              "ANK-V-25",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED",
+          "total_distance_m": 576864,
+          "total_travel_seconds": 45510,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 295803,
+          "runtime_ms": 1747.334,
+          "repeat": 2,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-05",
+              1.0
+            ],
+            [
+              "ANK-V-06",
+              0.9917
+            ],
+            [
+              "ANK-V-07",
+              0.9583
+            ],
+            [
+              "ANK-V-08",
+              0.825
+            ],
+            [
+              "ANK-V-09",
+              0.8917
+            ],
+            [
+              "ANK-V-10",
+              0.9917
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              0.9917
+            ],
+            [
+              "ANK-V-13",
+              0.9833
+            ],
+            [
+              "ANK-V-14",
+              1.0
+            ],
+            [
+              "ANK-V-15",
+              0.9333
+            ],
+            [
+              "ANK-V-16",
+              0.975
+            ],
+            [
+              "ANK-V-17",
+              0.9833
+            ],
+            [
+              "ANK-V-18",
+              0.9917
+            ],
+            [
+              "ANK-V-19",
+              0.9583
+            ],
+            [
+              "ANK-V-20",
+              1.0
+            ],
+            [
+              "ANK-V-21",
+              0.7417
+            ],
+            [
+              "ANK-V-22",
+              0.9917
+            ],
+            [
+              "ANK-V-23",
+              0.925
+            ],
+            [
+              "ANK-V-24",
+              0.9417
+            ],
+            [
+              "ANK-V-25",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 1230904,
+          "total_travel_seconds": 108040,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 351047,
+          "runtime_ms": 61.238,
+          "repeat": 2,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              1.0
+            ],
+            [
+              "ANK-V-04",
+              0.975
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ],
+            [
+              "ANK-V-06",
+              1.0
+            ],
+            [
+              "ANK-V-07",
+              0.975
+            ],
+            [
+              "ANK-V-08",
+              1.0
+            ],
+            [
+              "ANK-V-09",
+              1.0
+            ],
+            [
+              "ANK-V-10",
+              1.0
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              1.0
+            ],
+            [
+              "ANK-V-13",
+              1.0
+            ],
+            [
+              "ANK-V-14",
+              0.975
+            ],
+            [
+              "ANK-V-15",
+              1.0
+            ],
+            [
+              "ANK-V-16",
+              0.9917
+            ],
+            [
+              "ANK-V-17",
+              1.0
+            ],
+            [
+              "ANK-V-18",
+              0.975
+            ],
+            [
+              "ANK-V-19",
+              1.0
+            ],
+            [
+              "ANK-V-20",
+              0.975
+            ],
+            [
+              "ANK-V-21",
+              0.2083
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED",
+          "total_distance_m": 577837,
+          "total_travel_seconds": 45583,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 212023,
+          "runtime_ms": 1754.302,
+          "repeat": 3,
+          "algorithm": "cvrp",
+          "windows": false,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-05",
+              0.9833
+            ],
+            [
+              "ANK-V-06",
+              0.975
+            ],
+            [
+              "ANK-V-07",
+              0.9583
+            ],
+            [
+              "ANK-V-08",
+              0.825
+            ],
+            [
+              "ANK-V-09",
+              0.925
+            ],
+            [
+              "ANK-V-10",
+              0.9917
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              0.9917
+            ],
+            [
+              "ANK-V-13",
+              0.9833
+            ],
+            [
+              "ANK-V-14",
+              1.0
+            ],
+            [
+              "ANK-V-15",
+              0.9333
+            ],
+            [
+              "ANK-V-16",
+              0.975
+            ],
+            [
+              "ANK-V-17",
+              0.9833
+            ],
+            [
+              "ANK-V-18",
+              0.9583
+            ],
+            [
+              "ANK-V-19",
+              0.9917
+            ],
+            [
+              "ANK-V-20",
+              1.0
+            ],
+            [
+              "ANK-V-21",
+              0.7417
+            ],
+            [
+              "ANK-V-22",
+              0.9917
+            ],
+            [
+              "ANK-V-23",
+              0.925
+            ],
+            [
+              "ANK-V-24",
+              0.9417
+            ],
+            [
+              "ANK-V-25",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "ROUTING_PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED",
+          "total_distance_m": 577837,
+          "total_travel_seconds": 45583,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 294791,
+          "runtime_ms": 1747.838,
+          "repeat": 3,
+          "algorithm": "vrptw",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-05",
+              0.9833
+            ],
+            [
+              "ANK-V-06",
+              0.975
+            ],
+            [
+              "ANK-V-07",
+              0.9583
+            ],
+            [
+              "ANK-V-08",
+              0.825
+            ],
+            [
+              "ANK-V-09",
+              0.925
+            ],
+            [
+              "ANK-V-10",
+              0.9917
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              0.9917
+            ],
+            [
+              "ANK-V-13",
+              0.9833
+            ],
+            [
+              "ANK-V-14",
+              1.0
+            ],
+            [
+              "ANK-V-15",
+              0.9333
+            ],
+            [
+              "ANK-V-16",
+              0.975
+            ],
+            [
+              "ANK-V-17",
+              0.9833
+            ],
+            [
+              "ANK-V-18",
+              0.9583
+            ],
+            [
+              "ANK-V-19",
+              0.9917
+            ],
+            [
+              "ANK-V-20",
+              1.0
+            ],
+            [
+              "ANK-V-21",
+              0.7417
+            ],
+            [
+              "ANK-V-22",
+              0.9917
+            ],
+            [
+              "ANK-V-23",
+              0.925
+            ],
+            [
+              "ANK-V-24",
+              0.9417
+            ],
+            [
+              "ANK-V-25",
+              1.0
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 1230904,
+          "total_travel_seconds": 108040,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 351047,
+          "runtime_ms": 58.612,
+          "repeat": 3,
+          "algorithm": "sequential",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              1.0
+            ],
+            [
+              "ANK-V-03",
+              1.0
+            ],
+            [
+              "ANK-V-04",
+              0.975
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ],
+            [
+              "ANK-V-06",
+              1.0
+            ],
+            [
+              "ANK-V-07",
+              0.975
+            ],
+            [
+              "ANK-V-08",
+              1.0
+            ],
+            [
+              "ANK-V-09",
+              1.0
+            ],
+            [
+              "ANK-V-10",
+              1.0
+            ],
+            [
+              "ANK-V-11",
+              0.9917
+            ],
+            [
+              "ANK-V-12",
+              1.0
+            ],
+            [
+              "ANK-V-13",
+              1.0
+            ],
+            [
+              "ANK-V-14",
+              0.975
+            ],
+            [
+              "ANK-V-15",
+              1.0
+            ],
+            [
+              "ANK-V-16",
+              0.9917
+            ],
+            [
+              "ANK-V-17",
+              1.0
+            ],
+            [
+              "ANK-V-18",
+              0.975
+            ],
+            [
+              "ANK-V-19",
+              1.0
+            ],
+            [
+              "ANK-V-20",
+              0.975
+            ],
+            [
+              "ANK-V-21",
+              0.2083
+            ]
+          ]
+        },
+        {
+          "status": "partial",
+          "solver_status": "HEURISTIC_PARTIAL",
+          "total_distance_m": 651537,
+          "total_travel_seconds": 50461,
+          "total_service_seconds": 166440,
+          "total_duration_seconds": 297330,
+          "runtime_ms": 72.296,
+          "repeat": 3,
+          "algorithm": "nearest",
+          "windows": true,
+          "assigned": 474,
+          "assigned_sha256": "eec8c041e3c827303c98e4a0e41d7bdf9793a5bdeec53f40049006e2a2ffe029",
+          "unassigned": 26,
+          "constraint_violations": 0,
+          "vehicles_used": 21,
+          "vehicle_utilization": [
+            [
+              "ANK-V-01",
+              1.0
+            ],
+            [
+              "ANK-V-02",
+              0.9833
+            ],
+            [
+              "ANK-V-03",
+              0.9917
+            ],
+            [
+              "ANK-V-04",
+              1.0
+            ],
+            [
+              "ANK-V-05",
+              1.0
+            ],
+            [
+              "ANK-V-06",
+              0.9833
+            ],
+            [
+              "ANK-V-07",
+              0.9917
+            ],
+            [
+              "ANK-V-08",
+              1.0
+            ],
+            [
+              "ANK-V-09",
+              0.9917
+            ],
+            [
+              "ANK-V-10",
+              1.0
+            ],
+            [
+              "ANK-V-11",
+              1.0
+            ],
+            [
+              "ANK-V-12",
+              1.0
+            ],
+            [
+              "ANK-V-13",
+              1.0
+            ],
+            [
+              "ANK-V-14",
+              0.9917
+            ],
+            [
+              "ANK-V-15",
+              0.9917
+            ],
+            [
+              "ANK-V-16",
+              1.0
+            ],
+            [
+              "ANK-V-17",
+              1.0
+            ],
+            [
+              "ANK-V-18",
+              0.9833
+            ],
+            [
+              "ANK-V-19",
+              1.0
+            ],
+            [
+              "ANK-V-20",
+              0.975
+            ],
+            [
+              "ANK-V-21",
+              0.1833
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

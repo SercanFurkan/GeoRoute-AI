@@ -1,0 +1,77 @@
+name: georoute-ai
+
+services:
+  db:
+    build: ./infra/postgis
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-georoute}
+      POSTGRES_USER: ${POSTGRES_USER:-georoute}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or use --env-file .env.example for local smoke}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - georoute_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-georoute}
+      POSTGRES_USER: ${POSTGRES_USER:-georoute}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      GEOROUTE_ROUTING_URL: ${GEOROUTE_ROUTING_URL:-http://routing:5000}
+      GEOROUTE_ROAD_DATA_DATE: ${GEOROUTE_ROAD_DATA_DATE:-2024-02-16}
+      GEOROUTE_ROAD_GRAPH_ID: ${GEOROUTE_ROAD_GRAPH_ID:-bbbike-ankara-20240216-b7f5f8c19f11414b}
+      GEOROUTE_DEMO_PATH: /data/ankara-100.json
+    volumes:
+      - ./data/demo/ankara-100.json:/data/ankara-100.json:ro
+    # URL-encode password and user before handing the DSN to the Python process.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        export GEOROUTE_DATABASE_URL="$$(python -c 'import os; from urllib.parse import quote; user, password, db = (quote(os.environ[key], safe="") for key in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")); print(f"postgresql+psycopg://{user}:{password}@db:5432/{db}")')"
+        alembic upgrade head
+        exec uvicorn georoute_api.main:app --host 0.0.0.0 --port 8000
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${GEOROUTE_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: ./frontend
+    environment:
+      GEOROUTE_API_PROXY_TARGET: http://api:8000
+      VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${GEOROUTE_WEB_PORT:-5173}:5173"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/api/v1/health').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  routing:
+    profiles: ["routing"]
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
+    command: ["osrm-routed", "-t", "2", "--algorithm", "mld", "--max-table-size", "501", "--max-viaroute-size", "502", "/data/${GEOROUTE_ROUTING_GRAPH:-ankara-20240216.osrm}"]
+    volumes:
+      - ${GEOROUTE_ROUTING_DATA_DIR:-./.local/gis}:/data:ro
+    ports:
+      - "127.0.0.1:${GEOROUTE_ROUTING_PORT:-15001}:5000"
+
+volumes:
+  georoute_db:

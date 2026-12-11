@@ -1,0 +1,1259 @@
+{
+  "schema_version": 1,
+  "scenario_id": "ankara-100-20261211",
+  "data_source": "synthetic",
+  "seed": 20261211,
+  "service_date": "2026-12-14",
+  "timezone": "Europe/Istanbul",
+  "depot": {
+    "id": "DEP-ANK-01",
+    "location": {
+      "latitude": 39.941,
+      "longitude": 32.765
+    }
+  },
+  "vehicles": [
+    {
+      "id": "ANK-V-01",
+      "start_depot_id": "DEP-ANK-01",
+      "end_depot_id": "DEP-ANK-01",
+      "capacity_units": 120,
+      "shift_start_seconds": 28800,
+      "shift_end_seconds": 64800
+    },
+    {
+      "id": "ANK-V-02",
+      "start_depot_id": "DEP-ANK-01",
+      "end_depot_id": "DEP-ANK-01",
+      "capacity_units": 120,
+      "shift_start_seconds": 28800,
+      "shift_end_seconds": 64800
+    },
+    {
+      "id": "ANK-V-03",
+      "start_depot_id": "DEP-ANK-01",
+      "end_depot_id": "DEP-ANK-01",
+      "capacity_units": 120,
+      "shift_start_seconds": 28800,
+      "shift_end_seconds": 64800
+    },
+    {
+      "id": "ANK-V-04",
+      "start_depot_id": "DEP-ANK-01",
+      "end_depot_id": "DEP-ANK-01",
+      "capacity_units": 120,
+      "shift_start_seconds": 28800,
+      "shift_end_seconds": 64800
+    },
+    {
+      "id": "ANK-V-05",
+      "start_depot_id": "DEP-ANK-01",
+      "end_depot_id": "DEP-ANK-01",
+      "capacity_units": 120,
+      "shift_start_seconds": 28800,
+      "shift_end_seconds": 64800
+    }
+  ],
+  "deliveries": [
+    {
+      "id": "ANK-D-001",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.970813,
+        "longitude": 32.730472
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-002",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.96329,
+        "longitude": 32.735875
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-003",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.962317,
+        "longitude": 32.737099
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-004",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.966473,
+        "longitude": 32.72906
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-005",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.966522,
+        "longitude": 32.732688
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-006",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.968982,
+        "longitude": 32.729204
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-007",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.969197,
+        "longitude": 32.732348
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-008",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.962821,
+        "longitude": 32.728617
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-009",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.96475,
+        "longitude": 32.728857
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-010",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.969652,
+        "longitude": 32.736843
+      },
+      "demand_units": 6,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-011",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.964607,
+        "longitude": 32.728288
+      },
+      "demand_units": 4,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-012",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.970809,
+        "longitude": 32.727172
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-013",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.964815,
+        "longitude": 32.73544
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-014",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.967551,
+        "longitude": 32.728368
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-015",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.963188,
+        "longitude": 32.735102
+      },
+      "demand_units": 6,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-016",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.971061,
+        "longitude": 32.735005
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-017",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.967951,
+        "longitude": 32.730351
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-018",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.963197,
+        "longitude": 32.731967
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-019",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.961682,
+        "longitude": 32.727054
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-020",
+      "district": "Yenimahalle",
+      "location": {
+        "latitude": 39.966774,
+        "longitude": 32.734985
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-021",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.973995,
+        "longitude": 32.848654
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-022",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.97828,
+        "longitude": 32.845894
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-023",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.978682,
+        "longitude": 32.852992
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-024",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.978263,
+        "longitude": 32.849161
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-025",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.982418,
+        "longitude": 32.854461
+      },
+      "demand_units": 6,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-026",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.977153,
+        "longitude": 32.852706
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-027",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.977664,
+        "longitude": 32.855619
+      },
+      "demand_units": 4,
+      "service_seconds": 480,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-028",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.977459,
+        "longitude": 32.853705
+      },
+      "demand_units": 6,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-029",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.973338,
+        "longitude": 32.853652
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-030",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.983631,
+        "longitude": 32.853726
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-031",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.972684,
+        "longitude": 32.849787
+      },
+      "demand_units": 6,
+      "service_seconds": 480,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-032",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.977072,
+        "longitude": 32.849923
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-033",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.983603,
+        "longitude": 32.844253
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-034",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.981166,
+        "longitude": 32.851154
+      },
+      "demand_units": 4,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-035",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.980895,
+        "longitude": 32.845176
+      },
+      "demand_units": 4,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-036",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.976369,
+        "longitude": 32.847266
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-037",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.97688,
+        "longitude": 32.849948
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-038",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.979294,
+        "longitude": 32.845335
+      },
+      "demand_units": 6,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-039",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.972119,
+        "longitude": 32.847589
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-040",
+      "district": "Keçiören",
+      "location": {
+        "latitude": 39.977024,
+        "longitude": 32.850844
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-041",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.938261,
+        "longitude": 32.880099
+      },
+      "demand_units": 4,
+      "service_seconds": 480,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-042",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.945883,
+        "longitude": 32.869854
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-043",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.941019,
+        "longitude": 32.876598
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-044",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.945441,
+        "longitude": 32.876823
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-045",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.940291,
+        "longitude": 32.869187
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-046",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.940992,
+        "longitude": 32.879353
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-047",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.947763,
+        "longitude": 32.873716
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-048",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.949154,
+        "longitude": 32.876107
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-049",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.944325,
+        "longitude": 32.876632
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-050",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.93812,
+        "longitude": 32.877327
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-051",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.938596,
+        "longitude": 32.875675
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-052",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.942904,
+        "longitude": 32.880426
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-053",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.944305,
+        "longitude": 32.87194
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-054",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.949029,
+        "longitude": 32.878758
+      },
+      "demand_units": 6,
+      "service_seconds": 480,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-055",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.943328,
+        "longitude": 32.873415
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-056",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.943592,
+        "longitude": 32.87541
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-057",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.945953,
+        "longitude": 32.878473
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-058",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.941751,
+        "longitude": 32.879022
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-059",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.944422,
+        "longitude": 32.877462
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-060",
+      "district": "Altındağ",
+      "location": {
+        "latitude": 39.941363,
+        "longitude": 32.87824
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-061",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.879862,
+        "longitude": 32.852741
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-062",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.878084,
+        "longitude": 32.848726
+      },
+      "demand_units": 4,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-063",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.878228,
+        "longitude": 32.849926
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-064",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.881748,
+        "longitude": 32.856174
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-065",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.889611,
+        "longitude": 32.849198
+      },
+      "demand_units": 6,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-066",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.888761,
+        "longitude": 32.850396
+      },
+      "demand_units": 6,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-067",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.881463,
+        "longitude": 32.855517
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-068",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.885518,
+        "longitude": 32.855243
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-069",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.879401,
+        "longitude": 32.853097
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-070",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.880759,
+        "longitude": 32.850358
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-071",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.881009,
+        "longitude": 32.851989
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-072",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.886893,
+        "longitude": 32.847746
+      },
+      "demand_units": 6,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-073",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.879381,
+        "longitude": 32.847626
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-074",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.88827,
+        "longitude": 32.855035
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-075",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.883628,
+        "longitude": 32.848994
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-076",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.887059,
+        "longitude": 32.850999
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-077",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.878223,
+        "longitude": 32.85346
+      },
+      "demand_units": 6,
+      "service_seconds": 480,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-078",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.887933,
+        "longitude": 32.845619
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-079",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.883558,
+        "longitude": 32.856943
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-080",
+      "district": "Çankaya",
+      "location": {
+        "latitude": 39.880318,
+        "longitude": 32.856482
+      },
+      "demand_units": 6,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-081",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.959688,
+        "longitude": 32.676426
+      },
+      "demand_units": 4,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-082",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.960294,
+        "longitude": 32.679227
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-083",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.963737,
+        "longitude": 32.676851
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-084",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.956207,
+        "longitude": 32.677241
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-085",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.958662,
+        "longitude": 32.676228
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-086",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.965521,
+        "longitude": 32.68011
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-087",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.956798,
+        "longitude": 32.677201
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-088",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.957958,
+        "longitude": 32.679109
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-089",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.965787,
+        "longitude": 32.678873
+      },
+      "demand_units": 6,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-090",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.964787,
+        "longitude": 32.672065
+      },
+      "demand_units": 6,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-091",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.954677,
+        "longitude": 32.677448
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-092",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.965823,
+        "longitude": 32.68239
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-093",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.955056,
+        "longitude": 32.680589
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-094",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.958438,
+        "longitude": 32.682079
+      },
+      "demand_units": 5,
+      "service_seconds": 360,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-095",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.955629,
+        "longitude": 32.672396
+      },
+      "demand_units": 4,
+      "service_seconds": 360,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-096",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.954206,
+        "longitude": 32.676907
+      },
+      "demand_units": 5,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    },
+    {
+      "id": "ANK-D-097",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.961618,
+        "longitude": 32.676178
+      },
+      "demand_units": 4,
+      "service_seconds": 240,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-098",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.962684,
+        "longitude": 32.681119
+      },
+      "demand_units": 6,
+      "service_seconds": 480,
+      "window_start_seconds": 30600,
+      "window_end_seconds": 54000
+    },
+    {
+      "id": "ANK-D-099",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.957717,
+        "longitude": 32.682636
+      },
+      "demand_units": 5,
+      "service_seconds": 240,
+      "window_start_seconds": 34200,
+      "window_end_seconds": 61200
+    },
+    {
+      "id": "ANK-D-100",
+      "district": "Etimesgut",
+      "location": {
+        "latitude": 39.964216,
+        "longitude": 32.673126
+      },
+      "demand_units": 4,
+      "service_seconds": 480,
+      "window_start_seconds": 32400,
+      "window_end_seconds": 57600
+    }
+  ]
+}

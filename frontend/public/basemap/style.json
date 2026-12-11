@@ -1,0 +1,89 @@
+{
+  "version": 8,
+  "name": "Ankara · OpenStreetMap · 2024-02-16",
+  "metadata": {
+    "georoute:dataDate": "2024-02-16",
+    "georoute:extent": [32.57, 39.73, 33.04, 40.09]
+  },
+  "sources": {
+    "ankara-osm": {
+      "type": "geojson",
+      "data": "/basemap/ankara.geojson",
+      "attribution": "<a href=\"https://www.openstreetmap.org/copyright\">© OpenStreetMap contributors</a>",
+      "maxzoom": 15
+    }
+  },
+  "layers": [
+    {
+      "id": "land",
+      "type": "background",
+      "paint": { "background-color": "#EEF1EB" }
+    },
+    {
+      "id": "built-up",
+      "type": "fill",
+      "source": "ankara-osm",
+      "filter": ["==", ["get", "kind"], "built"],
+      "paint": { "fill-color": "#E8ECE6" }
+    },
+    {
+      "id": "green",
+      "type": "fill",
+      "source": "ankara-osm",
+      "filter": ["==", ["get", "kind"], "green"],
+      "paint": { "fill-color": "#DCE8D9" }
+    },
+    {
+      "id": "lakes",
+      "type": "fill",
+      "source": "ankara-osm",
+      "filter": ["==", ["get", "kind"], "water"],
+      "paint": { "fill-color": "#DCE8EC" }
+    },
+    {
+      "id": "waterways",
+      "type": "line",
+      "source": "ankara-osm",
+      "filter": ["==", ["get", "kind"], "waterway"],
+      "paint": {
+        "line-color": "#C8DCE4",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 15, 2]
+      }
+    },
+    {
+      "id": "local-roads",
+      "type": "line",
+      "source": "ankara-osm",
+      "minzoom": 11,
+      "filter": ["==", ["get", "kind"], "local"],
+      "layout": { "line-join": "round", "line-cap": "round" },
+      "paint": {
+        "line-color": "#FFFFFF",
+        "line-opacity": 0.85,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 16, 4]
+      }
+    },
+    {
+      "id": "through-roads-casing",
+      "type": "line",
+      "source": "ankara-osm",
+      "filter": ["in", ["get", "kind"], ["literal", ["collector", "major"]]],
+      "layout": { "line-join": "round", "line-cap": "round" },
+      "paint": {
+        "line-color": "#C1CCC3",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.75, 12, 2.7, 16, 7]
+      }
+    },
+    {
+      "id": "through-roads",
+      "type": "line",
+      "source": "ankara-osm",
+      "filter": ["in", ["get", "kind"], ["literal", ["collector", "major"]]],
+      "layout": { "line-join": "round", "line-cap": "round" },
+      "paint": {
+        "line-color": "#FFFFFF",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.4, 12, 1.7, 16, 5.5]
+      }
+    }
+  ]
+}

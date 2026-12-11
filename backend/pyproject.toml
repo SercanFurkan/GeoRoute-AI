@@ -1,0 +1,21 @@
+[project]
+name = "georoute-api"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic==1.20.1",
+    "fastapi==0.167.0",
+    "ortools==9.15.6755",
+    "psycopg[binary]==3.3.10",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.0.59",
+    "uvicorn==0.56.0",
+]
+
+[dependency-groups]
+dev = ["httpx2==2.18.1", "pytest==9.2.0", "ruff==0.15.17"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
