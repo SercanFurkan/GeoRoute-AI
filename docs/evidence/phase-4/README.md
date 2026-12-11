@@ -17,3 +17,22 @@ Her ölçekte atanan kimlik karması dört yöntem arasında aynıydı. CVRP mü
 GEOROUTE_ROUTING_URL=http://127.0.0.1:15001 GEOROUTE_ROAD_DATA_DATE=2024-02-16 PYTHONPATH=backend \
   backend/.venv/bin/python scripts/benchmark.py --limit 5 --repeats 3 --matrices .local/benchmark
 ```
+
+## Arayüz görüntüleri
+
+11 Aralık 2026, Chromium headless, sentetik Ankara-100, yerel OSRM yol geometrisi, `tr-TR` ve Europe/Istanbul. Telefon görüntüleri dokunmatik öykünmeyle alınır. Her yakalama harita `data-map-ready` olana kadar bekler.
+
+| Dosya | İçerik |
+| --- | --- |
+| `planlama-*`, `rota-*` | 1440 × 900, 1920 × 1080, 1280 × 800 ve 390 × 844 planlama ve seçili rota |
+| `karsilastirma-1440x900`, `kisitlar-1440x900` | Eşdeğer çalışma karşılaştırması ve kısıt formu |
+| `teslimatlar-1440x900`, `ice-aktarma-1440x900` | Teslimat ayrıntısı ve içe aktarma |
+| `bos-1440x900`, `hata-390x844` | Boş çalışma alanı ve API hatası |
+| `asistan-1440x900`, `asistan-390x844` | Atanamayan teslimat için asistan yanıtı ve kaynaklar |
+| `rota-deuteranopi-1440x900` | Deuteranopi öykünmesinde rota ayrımı |
+
+```sh
+GEOROUTE_BASE_URL=http://127.0.0.1:5173 node scripts/phase4-visual.mjs
+```
+
+Betik `/runs` için revizyona bağlı tekilleştirme anahtarıyla iki çalışma ister, aynı revizyonda yeni kayıt üretmez.

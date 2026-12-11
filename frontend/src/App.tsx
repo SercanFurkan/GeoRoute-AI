@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { MapWorkspace, type MapPoint, type MapRoute } from "./MapWorkspace";
 import { ImportDialog, ResourceDialog } from "./PlanningDialogs";
+import { AssistantPanel } from "./AssistantPanel";
+import type { AssistantContext, AssistantSource } from "./assistant-api";
 import { ComparisonDialog, RouteInspector, RunConfigDialog } from "./RunPanels";
 import { clock, number, request, sourceName, type Delivery, type Depot, type ResourceKind, type Vehicle, type Workspace } from "./planning-api";
 import { algorithmNames, formatDistance, formatDuration, resultStatusNames, routeColor, routeName, runStatusNames, unassignedReasonNames } from "./runs-api";
@@ -12,6 +14,7 @@ type Selection = { kind: ResourceKind; id: string };
 type Dialog = { type: "import" | "constraints" | "compare" } | { type: "resource"; kind: ResourceKind; record?: Item };
 type Section = "planning" | ResourceKind;
 type Queue = "deliveries" | "routes" | "unassigned";
+type AssistantKind = "delivery" | "route";
 
 const label = {
   deliveries: { singular: "Teslimat", plural: "Teslimatlar" },
@@ -78,6 +81,10 @@ export function App() {
   const [previewRunId, setPreviewRunId] = useState<string | null>(null);
   const [runDetails, setRunDetails] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{pointId: string; kind: MapPoint["kind"]; serial: number}>();
+  const [assistant, setAssistant] = useState<AssistantKind | null>(null);
+  const [onlySelectedRoute, setOnlySelectedRoute] = useState(false);
+  const [mapReturn, setMapReturn] = useState<{ routeId: string; deliveryId: string } | null>(null);
+  const assistantButton = useRef<HTMLButtonElement | null>(null);
   const queueFocus = useRef<HTMLButtonElement | null>(null);
   const queueTitle = useRef<HTMLHeadingElement | null>(null);
   const mapSwitch = useRef<HTMLButtonElement | null>(null);
@@ -132,10 +139,10 @@ export function App() {
     ];
   }, [data.deliveries, data.depots, visibleLocations, selectedRoute, selectedRouteIndex, showRoadResults, unassignedIds]);
   const mapRoutes = useMemo<MapRoute[]>(() => showRoadResults ? (routeList ?? []).flatMap((route, index) =>
-    route.geometry ? [{
+    route.geometry && (!onlySelectedRoute || !routeId || route.vehicle_id === routeId) ? [{
       id: route.vehicle_id, name: routeName(index), color: routeColor(index), source: "road-network" as const,
       geometry: route.geometry,
-    }] : []) : [], [routeList, showRoadResults]);
+    }] : []) : [], [routeList, showRoadResults, onlySelectedRoute, routeId]);
   const selectedPoint = selection?.kind === "deliveries" ? {id: selection.id, kind: "delivery" as const} :
     selection?.kind === "depots" ? {id: selection.id, kind: "depot" as const} : null;
   const editable = selection && data[selection.kind].find((item) => item.id === selection.id);
@@ -144,6 +151,8 @@ export function App() {
   const selected = historical ?? editable;
   const selectedIssue = selection?.kind === "deliveries" ?
     result?.unassigned.find((item) => item.delivery_id === selection.id) : undefined;
+  const completedRun = displayedRun?.status === "completed" && result ? displayedRun : null;
+  const runLabel = completedRun ? `Çalışma ${completedRun.id.slice(0, 8)}` : "";
   const kind = section === "planning" ? "deliveries" : section;
   const items = data[kind].filter(({ id, name }) =>
     `${name} ${id}`.toLocaleLowerCase("tr-TR").includes(query.trim().toLocaleLowerCase("tr-TR")));
@@ -157,6 +166,8 @@ export function App() {
   function changeSection(next: Section) {
     setSection(next);
     setInspectorOpen(false);
+    setAssistant(null);
+    setMapReturn(null);
     setSelection(null);
     setRouteId(null);
     setQuery("");
@@ -165,6 +176,8 @@ export function App() {
 
   function choose(next: Selection, trigger?: HTMLButtonElement) {
     queueFocus.current = trigger ?? null;
+    setMapReturn(null);
+    setAssistant((open) => open === "delivery" && next.kind === "deliveries" ? open : null);
     setSelection(next);
     setRouteId(null);
     setInspectorOpen(true);
@@ -173,6 +186,8 @@ export function App() {
 
   function chooseRoute(id: string, trigger?: HTMLButtonElement) {
     queueFocus.current = trigger ?? null;
+    setMapReturn(null);
+    setAssistant((open) => open === "route" ? open : null);
     setRouteId(id);
     setSelection(null);
     setInspectorOpen(true);
@@ -189,10 +204,14 @@ export function App() {
     setPreviewRunId(null);
     setRouteId(null);
     setInspectorOpen(false);
+    setAssistant(null);
+    setMapReturn(null);
   }
 
   function closeInspector() {
     setInspectorOpen(false);
+    setAssistant(null);
+    setMapReturn(null);
     requestAnimationFrame(() => {
       if (queueFocus.current?.getClientRects().length) queueFocus.current.focus();
       else if (queueTitle.current?.getClientRects().length) queueTitle.current.focus();
@@ -210,7 +229,7 @@ export function App() {
     setActionError("");
     try {
       setWorkspace(await request<Workspace>("/demo", { method: "POST" }));
-      history.saveConfig({ ...history.config, service_date: "2026-12-14" });
+      history.saveConfig({ ...history.config, service_date: DEMO_SERVICE_DATE });
       setNotice("Ankara örnek senaryosu yüklendi.");
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Örnek senaryo yüklenemedi.");
@@ -236,10 +255,69 @@ export function App() {
     setMobileView("map");
     if (window.matchMedia("(width < 64rem)").matches) {
       setInspectorOpen(false);
+      setAssistant(null);
       requestAnimationFrame(() => mapSwitch.current?.focus());
     }
     setFocusRequest((current) => ({ pointId: point.id, kind: point.kind, serial: (current?.serial ?? 0) + 1 }));
   }
+
+  function closeAssistant() {
+    setAssistant(null);
+    requestAnimationFrame(() => assistantButton.current?.focus());
+  }
+
+  function returnToRoute() {
+    if (!mapReturn) return;
+    const { routeId: id, deliveryId } = mapReturn;
+    setRouteId(id);
+    setInspectorOpen(true);
+    setMapReturn(null);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const stop = document.querySelector<HTMLElement>(`.plan-inspector [data-stop-id="${CSS.escape(deliveryId)}"]`);
+      stop?.scrollIntoView({ block: "center" });
+      stop?.focus();
+    }));
+  }
+
+  function showSource(source: AssistantSource) {
+    if (source.kind === "route") {
+      setQueue("routes");
+      chooseRoute(source.id);
+    } else if (source.kind === "delivery") {
+      setMapReturn(null);
+      setAssistant((open) => open === "delivery" ? open : null);
+      setSelection({ kind: "deliveries", id: source.id });
+      setRouteId(null);
+      setInspectorOpen(true);
+      showOnMap({ id: source.id, kind: "delivery" });
+    }
+  }
+
+  const assistantContext: { kind: AssistantKind; context: AssistantContext; label: string; suggestions: string[] } | null =
+    !completedRun ? null :
+    selectedRoute && displayingRoute ? {
+      kind: "route", context: { run_id: completedRun.id, vehicle_id: selectedRoute.vehicle_id },
+      label: `${runLabel} · ${routeName(selectedRouteIndex)} (${selectedRoute.vehicle_id})`,
+      suggestions: ["Bu rotanın zaman çizelgesi nedir?"],
+    } : selection?.kind === "deliveries" ? {
+      kind: "delivery", context: { run_id: completedRun.id, delivery_id: selection.id },
+      label: `${runLabel} · Teslimat ${selection.id}`,
+      suggestions: [unassignedIds.has(selection.id) ? "Bu teslimat neden atanamadı?" : "Bu teslimat hangi rotada?"],
+    } : null;
+  const assistantToggle = assistantContext && <button ref={assistantButton} className="secondary-action" type="button"
+    aria-expanded={assistant === assistantContext.kind} aria-controls="assistant-panel"
+    onClick={() => assistant === assistantContext.kind ? closeAssistant() : setAssistant(assistantContext.kind)}>Asistana sor</button>;
+  const assistantPanel = assistantContext && assistant === assistantContext.kind &&
+    <AssistantPanel context={assistantContext.context} contextLabel={assistantContext.label}
+      suggestions={assistantContext.suggestions} onShowSource={showSource} close={closeAssistant} />;
+
+  const returnStop = mapReturn && selectedRoute?.vehicle_id === mapReturn.routeId ?
+    selectedRoute.stops.findIndex((stop) => stop.delivery_id === mapReturn.deliveryId) : -1;
+  const returnName = mapReturn ? (result?.locations?.deliveries ?? data.deliveries).find((item) => item.id === mapReturn.deliveryId)?.name ?? mapReturn.deliveryId : "";
+  const mapSummary = mapReturn && selectedRoute && !inspectorOpen && <div className="map-selection-summary">
+    <p><strong>{returnName}</strong><span>{routeName(selectedRouteIndex)}{returnStop >= 0 && ` · ${returnStop + 1}. durak`}</span></p>
+    <button className="small-action" type="button" onClick={returnToRoute}>{routeName(selectedRouteIndex)} ayrıntısına dön</button>
+  </div>;
 
   return (
     <>
@@ -297,7 +375,7 @@ export function App() {
               </option>)}
             </select>
           </label>
-          {pending && <span role="status" className="run-in-progress">{runStatusNames[pending.status]}…</span>}
+          {pending && <span className="run-in-progress">{runStatusNames[pending.status]}…</span>}
           {result && <div className="run-metrics" aria-label="Operasyon istatistikleri">
             <span><strong>{result.assigned_ids.length}/{result.requested_ids.length}</strong> atanan</span>
             <span><strong>{formatDistance(result.total_distance_m)}</strong> yol</span>
@@ -312,7 +390,8 @@ export function App() {
         {actionError && <div className="workspace-message" role="alert">{actionError}</div>}
         {history.error && <div className="workspace-message" role="alert">{history.error}</div>}
         {section === "planning" && workspace && !canRun && hasExample && <p id="run-explanation">Çalışma için teslimat, araç ve depo gerekli.</p>}
-        {notice && <p className="workspace-notice" role="status">{notice}</p>}
+        <p className="sr-only" role="status" aria-live="polite">{pending ? `Çalışma ${runStatusNames[pending.status].toLowerCase()}…` : notice}</p>
+        {notice && <p className="workspace-notice">{notice}</p>}
         {section === "planning" && run?.error && <div className="workspace-message" role="alert">{run.error.message}</div>}
         {section === "planning" && previewRun && <div className="workspace-notice">
           <span>Harita önizlemesi · {algorithmNames[previewRun.request.algorithm]}</span>
@@ -364,7 +443,7 @@ export function App() {
                 return <li key={item.id}>
                   <button type="button" className="queue-row" aria-pressed={active}
                     onClick={(event) => choose({ kind, id: item.id }, event.currentTarget)}>
-                    <span><strong>{item.name}</strong><small>{item.id}</small></span>
+                    <span><strong>{item.name}</strong>{!item.name.includes(item.id) && <small>{item.id}</small>}</span>
                     {section === "planning" && showRoadResults && unassignedIds.has(item.id) ?
                       <span className="queue-end queue-warning"><span aria-hidden="true">◆ </span>Atanamadı</span> :
                       <span className="queue-end">{item.source === "synthetic" ? "Örnek" : sourceName[item.source]}</span>}
@@ -372,7 +451,12 @@ export function App() {
                 </li>;
               })}
             </RovingList>}</> : queue === "routes" ? (
-              routeList?.length ? <><RovingList label="Rota listesi">
+              routeList?.length ? <><label className="queue-toggle">
+                <input type="checkbox" checked={onlySelectedRoute && routeId !== null} disabled={routeId === null}
+                  onChange={(event) => setOnlySelectedRoute(event.target.checked)} />
+                <span>Yalnız seçili rotayı göster{routeId === null && <small> (önce bir rota seçin)</small>}</span>
+              </label>
+              <RovingList label="Rota listesi">
                 {routeList.map((route, index) => <li key={route.vehicle_id}>
                   <button type="button" className="queue-row" aria-pressed={routeId === route.vehicle_id}
                     onClick={(event) => chooseRoute(route.vehicle_id, event.currentTarget)}>
@@ -402,6 +486,7 @@ export function App() {
           </section>
           <div className="planning-map">
             <a className="skip-link" href="#queue-title" onClick={(event) => { event.preventDefault(); skipToList(); }}>Listeye geç</a>
+            {mapSummary}
             <MapWorkspace points={points} selectedPoint={selectedPoint} focusRequest={focusRequest}
               routes={mapRoutes} selectedRoute={routeId} onSelectRoute={(id) => chooseRoute(id)}
               onSelectPoint={(point) => choose({ kind: point.kind === "depot" ? "depots" : "deliveries", id: point.id })} />
@@ -410,8 +495,10 @@ export function App() {
             <RouteInspector route={selectedRoute} index={selectedRouteIndex}
               deliveries={result?.locations?.deliveries ?? data.deliveries}
               depots={result?.locations?.depots ?? data.depots} dataDate={displayedRun?.data_date}
+              assistant={assistantContext?.kind === "route" && <div className="assistant-slot">{assistantToggle}{assistantPanel}</div>}
               close={closeInspector} onStop={(id) => {
                 const point = { id, kind: "delivery" as const };
+                setMapReturn({ routeId: selectedRoute.vehicle_id, deliveryId: id });
                 setSelection({ kind: "deliveries", id });
                 showOnMap(point);
               }} />
@@ -427,20 +514,21 @@ export function App() {
               {selectedIssue && <p className="issue-description"><strong>Atanamadı</strong> · {unassignedReasonNames[selectedIssue.reason] ?? "Neden belirtilmedi"}</p>}
               <dl className="detail-fields">
                 {"longitude" in selected && <><dt>Konum</dt><dd>{coordinateFormat.format(selected.latitude)}, {coordinateFormat.format(selected.longitude)}</dd></>}
-                {!historical && editable && "demand_units" in editable && <><dt>Talep</dt><dd>{editable.demand_units} birim</dd>
+                {editable && "demand_units" in editable && <><dt>Talep</dt><dd>{editable.demand_units} birim</dd>
                   <dt>Zaman aralığı</dt><dd>{clock(editable.window_start_seconds)}–{clock(editable.window_end_seconds)}</dd>
-                  <dt>Hizmet süresi</dt><dd>{number.format(editable.service_seconds / 60)} dk.</dd></>}
+                  <dt>Hizmet süresi</dt><dd>{formatDuration(editable.service_seconds)}</dd></>}
                 {"capacity_units" in selected && <><dt>Kapasite</dt><dd>{selected.capacity_units} birim</dd>
                   <dt>Vardiya</dt><dd>{clock(selected.shift_start_seconds)}–{clock(selected.shift_end_seconds)}</dd>
                   <dt>Depolar</dt><dd>{selected.start_depot_id} → {selected.end_depot_id}</dd></>}
               </dl>
+              {historical && <p className="planning-dialog__hint">Ad ve konum seçili çalışmanın kaydından gelir. Talep, zaman aralığı ve hizmet süresi güncel plandan gelir.</p>}
               <div className="inspector-actions">
                 {selectedPoint && <button className="secondary-action" type="button" onClick={() => showOnMap(selectedPoint)}>Haritada göster</button>}
                 {editable && <button className="secondary-action" type="button"
-                  onClick={() => setDialog({ type: "resource", kind: selection.kind, record: editable })}>
-                  {historical ? "Taslak kaydı düzenle" : "Düzenle"}
-                </button>}
+                  onClick={() => setDialog({ type: "resource", kind: selection.kind, record: editable })}>Düzenle</button>}
+                {assistantContext?.kind === "delivery" && assistantToggle}
               </div>
+              {assistantContext?.kind === "delivery" && assistantPanel}
             </div>
           </aside>}
         </div>

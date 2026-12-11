@@ -1,0 +1,25 @@
+.assistant-panel { margin-top: 1rem; padding-top: .875rem; border-top: 1px solid var(--color-divider); display: grid; gap: .625rem; font-size: .8125rem; line-height: 1.25rem; }
+.assistant-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.assistant-heading h3 { margin: 0; font-weight: 600; font-size: .9375rem; line-height: 1.25rem; }
+.assistant-scope { margin: 0; color: var(--color-ink); overflow-wrap: anywhere; }
+.assistant-scope span, .assistant-question span { color: var(--color-secondary); margin-right: .25rem; }
+.assistant-hint { margin: 0; color: var(--color-secondary); }
+.assistant-notice, .assistant-error { display: grid; gap: .375rem; justify-items: start; padding: .5rem; border-left: 3px solid currentColor; }
+.assistant-notice { color: var(--workspace-warning, #6b4a00); background: var(--workspace-warning-bg, #fbf3df); }
+.assistant-error { color: var(--color-danger); background: #fbeef0; }
+.assistant-notice p, .assistant-error p { margin: 0; }
+.assistant-suggestions { display: flex; flex-wrap: wrap; gap: .375rem; }
+.assistant-form { display: grid; gap: .25rem; }
+.assistant-form label { font-weight: 600; }
+.assistant-form > div { display: flex; gap: .375rem; }
+.assistant-form input { flex: 1; min-width: 0; min-height: 2.25rem; border: 1px solid var(--color-control); border-radius: .375rem; padding: .375rem .5rem; font: inherit; color: var(--color-ink); background: var(--color-base); }
+.assistant-tools { color: var(--color-secondary); font-size: .75rem; }
+.assistant-tools span { margin-right: .25rem; }
+.assistant-answer { display: grid; gap: .375rem; padding: .625rem; background: var(--color-subtle); border: 1px solid var(--color-divider); border-radius: .375rem; }
+.assistant-answer p, .assistant-answer h4 { margin: 0; }
+.assistant-answer h4 { font-size: .8125rem; }
+.assistant-status { font-weight: 600; color: var(--color-secondary); }
+.assistant-stale { color: var(--workspace-warning, #6b4a00); }
+.assistant-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.assistant-sources li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+@media (width < 64rem) { .assistant-form input { min-height: 2.75rem; } }

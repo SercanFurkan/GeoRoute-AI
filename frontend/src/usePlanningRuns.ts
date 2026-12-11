@@ -5,6 +5,8 @@ import type { RunConfig, RunRecord } from "./runs-api";
 const configKey = "georoute-run-config";
 const supported = ["sequential", "nearest", "cvrp", "vrptw"];
 
+// The workspace API carries no service date. The synthetic Ankara demo plan is defined for this service day,
+// so the client uses it as the default for that data until the user saves another choice.
 export const DEMO_SERVICE_DATE = "2026-12-14";
 
 function savedConfig(): RunConfig | null {
@@ -28,7 +30,7 @@ function defaultConfig(): RunConfig {
   };
 }
 
-// defaultServiceDate follows the loaded plan (synthetic data carries its own service day) until the user saves a choice.
+// defaultServiceDate is the demo day while the plan contains synthetic data. A saved user choice always wins.
 export function usePlanningRuns(defaultServiceDate?: string) {
   const [saved, setSaved] = useState(savedConfig);
   const [fallback] = useState(defaultConfig);

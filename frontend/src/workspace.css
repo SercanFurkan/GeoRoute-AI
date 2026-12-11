@@ -163,3 +163,28 @@
 @media (width < 64rem) {
   .scope-algorithm { grid-column: 1 / -1; }
 }
+
+.queue-toggle { display: flex; align-items: flex-start; gap: .5rem; padding: .5rem .75rem; border-bottom: 1px solid var(--color-divider); font-size: .8125rem; cursor: pointer; }
+.queue-toggle input { inline-size: 1rem; block-size: 1rem; margin-top: .125rem; flex: none; accent-color: var(--color-action); }
+.queue-toggle small { color: var(--color-secondary); font-size: .75rem; }
+.queue-toggle:has(input:disabled) { cursor: default; color: var(--color-secondary); }
+.assistant-slot { display: grid; gap: .5rem; justify-items: start; }
+.assistant-slot > .assistant-panel { justify-self: stretch; margin-top: .25rem; }
+/* Sits above the map in the page flow so it never covers the selected stop or attribution. */
+.map-selection-summary { display: grid; gap: .375rem; justify-items: start; padding: .5rem .625rem; background: var(--color-base); border: 1px solid var(--color-control); border-left: 3px solid var(--color-action); font-size: .8125rem; line-height: 1.125rem; }
+.map-selection-summary p { margin: 0; display: grid; gap: .125rem; overflow-wrap: anywhere; }
+.map-selection-summary span { color: var(--color-secondary); font-size: .75rem; }
+@media (width >= 64rem) { .map-selection-summary { display: none; } }
+.workspace-notice:empty { display: none; }
+@media (width < 64rem) {
+  .product-header nav { flex-wrap: wrap; overflow: visible; }
+  .product-header nav button { flex: 1 1 auto; }
+}
+
+@media (width >= 64rem) {
+  .planning-head > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; }
+  .planning-head p { margin-top: 0; }
+}
+@media (width < 48rem) {
+  .planning-map .map-panel { grid-template-rows: auto minmax(15rem, 34dvh) auto auto; }
+}

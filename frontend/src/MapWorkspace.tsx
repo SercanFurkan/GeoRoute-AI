@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import {
   LngLatBounds,
@@ -48,6 +48,8 @@ interface MapWorkspaceProps {
   onSelectPoint?: (point: MapPoint) => void;
   onSelectRoute?: (routeId: string) => void;
   focusRequest?: { pointId: string; serial: number; kind?: MapPoint["kind"] } | null;
+  /** Rendered over the lower part of the map surface, for example a selection summary. */
+  overlay?: ReactNode;
 }
 
 const ankara: [longitude: number, latitude: number] = [32.8597, 39.9334];
@@ -103,6 +105,48 @@ function pointsGeoJson(points: readonly MapPoint[], selected: MapPoint | null): 
   };
 }
 
+function routeLabelKey(route: MapRoute, long: boolean) {
+  const number = route.name.match(/\d+/)?.[0] ?? route.name;
+  return `georoute-route-label:${long ? route.name : `R${Number(number)}`}:${route.color}`;
+}
+
+// Route numbers are drawn as small images because the local basemap style has no glyph source.
+// They give every route a name that does not depend on its colour.
+function ensureRouteLabels(map: Map, routes: readonly MapRoute[]) {
+  for (const route of routes) {
+    for (const long of [false, true]) {
+      const key = routeLabelKey(route, long);
+      if (map.hasImage(key)) continue;
+      const text = long ? route.name : `R${Number(route.name.match(/\d+/)?.[0] ?? 0)}`;
+      const scale = 2;
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      const font = `600 ${long ? 13 : 11}px "IBM Plex Sans", system-ui, sans-serif`;
+      context.font = font;
+      const width = Math.ceil(context.measureText(text).width) + 14;
+      const height = long ? 22 : 18;
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      context.scale(scale, scale);
+      context.font = font;
+      context.fillStyle = "#ffffff";
+      context.beginPath();
+      context.roundRect(0, 0, width, height, 4);
+      context.fill();
+      context.fillStyle = route.color;
+      context.beginPath();
+      context.roundRect(1.5, 1.5, width - 3, height - 3, 3);
+      context.fill();
+      context.fillStyle = "#ffffff";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(text, width / 2, height / 2 + 0.5);
+      map.addImage(key, context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: scale });
+    }
+  }
+}
+
 function routesGeoJson(routes: readonly MapRoute[], selected: string | null): FeatureCollection<LineString> {
   return {
     type: "FeatureCollection",
@@ -114,6 +158,8 @@ function routesGeoJson(routes: readonly MapRoute[], selected: string | null): Fe
         color: route.color,
         schematic: route.source === "schematic",
         selected: route.id === selected,
+        shortLabel: routeLabelKey(route, false),
+        longLabel: routeLabelKey(route, true),
       },
     })),
   };
@@ -154,6 +200,27 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
         ...(index === 1 ? { "line-dasharray": [2, 2] } : {}),
       },
     });
+  });
+
+  const labelLayout = {
+    "symbol-placement": "line" as const,
+    "icon-rotation-alignment": "viewport" as const,
+    "icon-allow-overlap": false,
+    "icon-padding": 6,
+  };
+  map.addLayer({
+    id: "georoute-route-label",
+    type: "symbol",
+    source: routeSource,
+    filter: ["!", selected],
+    layout: { ...labelLayout, "icon-image": ["get", "shortLabel"], "symbol-spacing": 320 },
+  });
+  map.addLayer({
+    id: "georoute-route-label-selected",
+    type: "symbol",
+    source: routeSource,
+    filter: selected,
+    layout: { ...labelLayout, "icon-image": ["get", "longLabel"], "symbol-spacing": 220, "symbol-sort-key": 0 },
   });
 
   map.addLayer({
@@ -272,6 +339,17 @@ function routeHit(map: Map, event: MapMouseEvent): MapGeoJSONFeature | undefined
   return layers.length ? map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers })[0] : undefined;
 }
 
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(pointer: coarse)");
+    const update = () => setCoarse(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return coarse;
+}
+
 export function MapWorkspace({
   points = emptyPoints,
   routes = emptyRoutes,
@@ -280,6 +358,7 @@ export function MapWorkspace({
   onSelectPoint,
   onSelectRoute,
   focusRequest,
+  overlay,
 }: MapWorkspaceProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
@@ -299,6 +378,7 @@ export function MapWorkspace({
 
   const refreshOverlays = useEffectEvent((map: Map) => {
     map.getContainer().dataset.mapReady = "false";
+    ensureRouteLabels(map, routes);
     map.getSource<GeoJSONSource>(pointSource)?.setData(pointsData);
     map.getSource<GeoJSONSource>(routeSource)?.setData(routesData);
   });
@@ -541,6 +621,7 @@ export function MapWorkspace({
     }
   }
 
+  const touch = useCoarsePointer();
   const mapAvailable = mapState === "available";
   const latitude = `${coordinateFormat.format(Math.abs(camera.latitude))}° ${camera.latitude < 0 ? "G" : "K"}`;
   const longitude = `${coordinateFormat.format(Math.abs(camera.longitude))}° ${camera.longitude < 0 ? "B" : "D"}`;
@@ -561,6 +642,13 @@ export function MapWorkspace({
                 <path className="mark" d="M7.25 5h1.5v4h-1.5ZM7.25 10h1.5v1.5h-1.5Z" /></svg>Atanamadı (uyarı)</li>}
           </ul>
         )}
+        <ul className="map-provenance" aria-label="Harita veri kaynakları">
+          <li>{basemapText[basemap]}{basemap === "configured" && basemapDate && ` · ${basemapDate}`}</li>
+          {routes.length === 0 && <li>Rota verisi yok</li>}
+          {routes.some((route) => route.source === "road-network") && <li>Rota: Yol ağı</li>}
+          {routes.some((route) => route.source === "schematic") && <li>Rota: Şematik</li>}
+          {routes.some((route) => !route.source) && <li>Rota kaynağı belirtilmedi</li>}
+        </ul>
       </header>
 
       <div className="map-surface">
@@ -584,6 +672,8 @@ export function MapWorkspace({
           </div>
         )}
 
+        {overlay}
+
         {(!mapAvailable || showEmptyFallback) && (
           <div className="map-notice">
             {showEmptyFallback && <span className="map-crosshair" aria-hidden="true" />}
@@ -603,13 +693,6 @@ export function MapWorkspace({
             <span>Yakınlaştırma {zoomFormat.format(camera.zoom)}</span>
           </p>
         )}
-        <ul className="map-provenance" aria-label="Harita veri kaynakları">
-          <li>{basemapText[basemap]}{basemap === "configured" && basemapDate && ` · ${basemapDate}`}</li>
-          {routes.length === 0 && <li>Rota verisi yok</li>}
-          {routes.some((route) => route.source === "road-network") && <li>Rota: Yol ağı</li>}
-          {routes.some((route) => route.source === "schematic") && <li>Rota: Şematik</li>}
-          {routes.some((route) => !route.source) && <li>Rota kaynağı belirtilmedi</li>}
-        </ul>
       </footer>
       <div className="map-instructions planning-map-instructions" id="map-instructions">
         {activePoint ? (
@@ -620,7 +703,9 @@ export function MapWorkspace({
         ) : activeRoute ? (
           <span className="planning-map-selection">Seçili rota · {activeRoute.name}</span>
         ) : mapAvailable && (
-          "Kayıtları haritadan veya listeden seçin. Harita odaktayken ok tuşlarıyla gezinin. Tekerlekle yakınlaştırmak için Ctrl veya ⌘ tuşunu basılı tutun."
+          touch
+            ? "Kayıtları haritadan veya listeden seçin. Haritayı iki parmakla kaydırıp yakınlaştırın. Düğmeler, Görünüme sığdır ve Liste görünümü aynı işleri yapar."
+            : "Kayıtları haritadan veya listeden seçin. Harita odaktayken ok tuşlarıyla gezinin. Tekerlekle yakınlaştırmak için Ctrl veya ⌘ tuşunu basılı tutun."
         )}
       </div>
     </section>

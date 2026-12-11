@@ -222,7 +222,7 @@ export function RunConfigDialog({ config, onSave, close }: {
 }
 
 const metricFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 3 });
-const percentFormat = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero" });
+const percentFormat = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 2 });
 const fuelCostFormat = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" });
 const runTimeFormat = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "short",
@@ -243,7 +243,7 @@ function signed(value: number, format: (value: number) => string) {
 function delta({ value, percent, format }: Delta) {
   if (value == null) return null;
   return <>{signed(value, format)}{percent != null && (
-    <> <span className="run-delta-percent">({percentFormat.format(percent / 100)})</span></>
+    <> <span className="run-delta-percent">({signed(percent, (magnitude) => percentFormat.format(magnitude / 100))})</span></>
   )}</>;
 }
 
@@ -430,12 +430,14 @@ function stopTime(value: number) {
   return seconds ? `${clock(value)}:${String(seconds).padStart(2, "0")}` : clock(value);
 }
 
-export function RouteInspector({ route, index, deliveries, depots = [], dataDate, onStop, close }: {
+export function RouteInspector({ route, index, deliveries, depots = [], dataDate, assistant, onStop, close }: {
   route: RunRoute;
   index: number;
   deliveries: readonly Pick<Delivery, "id" | "name" | "source">[];
   depots?: readonly Pick<Depot, "id" | "name">[];
   dataDate?: string | null;
+  /** Assistant button and inline panel, supplied by the workspace. */
+  assistant?: ReactNode;
   onStop: (deliveryId: string) => void;
   close: () => void;
 }) {
@@ -470,6 +472,7 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
           <span className="run-route-stroke" style={{ backgroundColor: routeColor(index) }} aria-hidden="true" />
           <strong>Araç <span className="run-id">{route.vehicle_id}</span></strong>
         </div>
+        {assistant}
         <dl className="run-route-metrics">
           <div><dt>Başlangıç deposu</dt><dd>{depotLabel(route.start_depot_id)}</dd></div>
           <div><dt>Bitiş deposu</dt><dd>{depotLabel(route.end_depot_id)}</dd></div>
@@ -489,7 +492,7 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
               const delivery = deliveryById.get(stop.delivery_id);
               return (
                 <li key={stop.delivery_id}>
-                  {delivery ? <button className="small-action" type="button" onClick={() => onStop(stop.delivery_id)}>
+                  {delivery ? <button className="small-action" type="button" data-stop-id={stop.delivery_id} onClick={() => onStop(stop.delivery_id)}>
                     {delivery.name}{!delivery.name.includes(stop.delivery_id) && <> <span className="run-id">{stop.delivery_id}</span></>}
                     {delivery.source === "synthetic" && <span className="planning-dialog__hint"> Örnek veri</span>}
                   </button> : <strong className="run-id">{stop.delivery_id}</strong>}

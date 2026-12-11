@@ -170,8 +170,8 @@ export function formatDuration(seconds: number | null | undefined) {
   const minutes = Math.floor(seconds / 60) % 60;
   const remainder = seconds % 60;
   if (hours) return `${hours} sa ${minutes} dk`;
-  if (minutes) return `${minutes} dk ${remainder} sn`;
-  return `${remainder} sn`;
+  if (minutes) return remainder ? `${minutes} dk ${remainder} sn` : `${minutes} dk`;
+  return seconds === 0 ? "0 dk" : `${remainder} sn`;
 }
 
 export async function getRunComparison(candidateId: string, baselineId: string, signal?: AbortSignal) {

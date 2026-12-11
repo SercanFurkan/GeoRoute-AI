@@ -41,7 +41,8 @@ console.log("Comparable", comparison.distance_delta_m, comparison.duration_delta
 
 const browser = await chromium.launch({headless:true});
 const open = async ({ width, height }) => {
-  const context = await browser.newContext({ locale: "tr-TR", timezoneId: "Europe/Istanbul", viewport: { width, height } });
+  // Phone captures emulate touch so touch-specific hints and controls are shown.
+  const context = await browser.newContext({ locale: "tr-TR", timezoneId: "Europe/Istanbul", viewport: { width, height }, hasTouch: width < 768, isMobile: width < 768 });
   return context.newPage();
 };
 const mapReady = (page) => page.waitForFunction(() => {
@@ -97,6 +98,38 @@ try {
     assert.deepEqual(errors, []);
     await page.context().close();
   }
+
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const page = await open({ width, height });
+    await page.goto(base);
+    if (width === 390) await page.getByRole("button", {name:"Çalışma ayrıntısı"}).click();
+    await page.getByRole("combobox", {name: "Çalışma"}).selectOption(best.id);
+    if (width === 390) {
+      await page.getByRole("button", {name:"Çalışma ayrıntısı"}).click();
+      await page.getByRole("button", {name:"Liste", exact:true}).click();
+    }
+    await page.getByRole("button", {name:/^Atanamayanlar/}).click();
+    await page.locator(".queue-row").first().click();
+    await page.getByRole("button", {name:"Asistana sor"}).click();
+    await page.getByRole("button", {name:"Bu teslimat neden atanamadı?"}).click();
+    await page.getByText("Kayıtlı kaynağa dayalı yanıt").waitFor();
+    await page.locator(".assistant-panel").scrollIntoViewIfNeeded();
+    if (width === 390) await page.locator(".assistant-panel").evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await capture(page, `asistan-${width}x${height}`);
+    await page.context().close();
+  }
+
+  // Route identity without colour: the same selected route under emulated deuteranopia.
+  const vision = await open({ width: 1440, height: 900 });
+  await vision.goto(base);
+  await vision.getByRole("combobox", {name: "Çalışma"}).selectOption(best.id);
+  await vision.getByRole("button", {name:"Rotalar", exact:true}).click();
+  await vision.getByRole("button", {name:/Rota 02/}).click();
+  await vision.getByRole("button", {name:"Görünüme sığdır"}).click();
+  const session = await vision.context().newCDPSession(vision);
+  await session.send("Emulation.setEmulatedVisionDeficiency", { type: "deuteranopia" });
+  await capture(vision, "rota-deuteranopi-1440x900");
+  await vision.context().close();
 
   const empty = await open({width:1440,height:900});
   await empty.route("**/api/v1/workspace", (route) => route.fulfill({json:{revision:0,deliveries:[],depots:[],vehicles:[]}}));
