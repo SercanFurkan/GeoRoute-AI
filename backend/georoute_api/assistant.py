@@ -37,7 +37,11 @@ REASON_LABELS: dict[str, str] = {
     "work_limit_exceeded": "Araç çalışma süresi sınırı aşılıyor",
     "unknown": "Neden belirtilmedi",
 }
-ALGORITHM_LABELS = {"sequential": "Sıralı", "nearest": "En yakın komşu", "cvrp": "CVRP", "vrptw": "VRPTW"}
+# Same names and formats as the web client (frontend/src/runs-api.ts).
+ALGORITHM_LABELS = {
+    "sequential": "Sıralı", "nearest": "En yakın komşu",
+    "cvrp": "Kapasite kısıtlı (CVRP)", "vrptw": "Zaman aralıklı (CVRPTW)",
+}
 
 
 class Strict(BaseModel):
@@ -126,6 +130,7 @@ class DeliveryExceptionOutput(Strict):
     requested: bool
     assigned: bool
     vehicle_id: str | None
+    route_number: int | None
     stop_number: int | None
     arrival_seconds: int | None
     service_start_seconds: int | None
@@ -147,6 +152,7 @@ class TimelineStop(Strict):
 class RouteTimelineOutput(Strict):
     run_id: RunId
     vehicle_id: ResourceId
+    route_number: int
     stops: list[TimelineStop]
     distance_m: int
     duration_seconds: int
@@ -199,12 +205,12 @@ def delivery_exception(run: dict, arguments: DeliveryExceptionInput) -> Delivery
     result = completed_result(run)
     delivery_id = arguments.delivery_id
     requested = delivery_id in result["requested_ids"]
-    for route in result["routes"]:
+    for number, route in enumerate(result["routes"], start=1):
         for index, stop in enumerate(route["stops"], start=1):
             if stop["delivery_id"] == delivery_id:
                 return DeliveryExceptionOutput(
                     run_id=str(run["id"]), delivery_id=delivery_id, requested=requested, assigned=True,
-                    vehicle_id=route["vehicle_id"], stop_number=index, arrival_seconds=stop["arrival_seconds"],
+                    vehicle_id=route["vehicle_id"], route_number=number, stop_number=index, arrival_seconds=stop["arrival_seconds"],
                     service_start_seconds=stop["service_start_seconds"], reason=None,
                 )
     reason = next((item["reason"] for item in result["unassigned"] if item["delivery_id"] == delivery_id), None)
@@ -212,17 +218,20 @@ def delivery_exception(run: dict, arguments: DeliveryExceptionInput) -> Delivery
         reason = "unknown"
     return DeliveryExceptionOutput(
         run_id=str(run["id"]), delivery_id=delivery_id, requested=requested, assigned=False, vehicle_id=None,
-        stop_number=None, arrival_seconds=None, service_start_seconds=None, reason=reason,
+        route_number=None, stop_number=None, arrival_seconds=None, service_start_seconds=None, reason=reason,
     )
 
 
 def route_timeline(run: dict, arguments: RouteTimelineInput) -> RouteTimelineOutput:
     result = completed_result(run)
-    route = next((item for item in result["routes"] if item["vehicle_id"] == arguments.vehicle_id), None)
+    number, route = next(
+        ((index, item) for index, item in enumerate(result["routes"], start=1) if item["vehicle_id"] == arguments.vehicle_id),
+        (None, None),
+    )
     if route is None:
         raise ToolFailure("route_not_in_run")
     return RouteTimelineOutput(
-        run_id=str(run["id"]), vehicle_id=arguments.vehicle_id,
+        run_id=str(run["id"]), vehicle_id=arguments.vehicle_id, route_number=number,
         stops=[TimelineStop(**{key: stop[key] for key in TimelineStop.model_fields}) for stop in route["stops"]],
         distance_m=route["distance_m"], duration_seconds=route["duration_seconds"],
         load_units=route["load_units"], capacity_units=route["capacity_units"],
@@ -289,15 +298,34 @@ def clock(seconds: int | None) -> str:
 
 def kilometres(metres: int | None) -> str:
     if metres is None:
-        return "ölçü yok"
-    return f"{metres / 1000:,.1f}".replace(",", " ").replace(".", ",").replace(" ", ".") + " km"
+        return "Veri yok"
+    if metres < 1000:
+        return f"{metres} m"
+    text_ = f"{round(metres / 1000, 1):,.1f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+    return text_.removesuffix(",0") + " km"
 
 
 def duration(seconds: int | None) -> str:
+    # Floor like the client so the answer and the screen show the same value.
     if seconds is None:
-        return "ölçü yok"
-    hours, minutes = divmod(round(seconds / 60), 60)
-    return f"{hours} sa {minutes} dk" if hours else f"{minutes} dk"
+        return "Veri yok"
+    hours, minutes, remainder = seconds // 3600, seconds // 60 % 60, seconds % 60
+    if hours:
+        return f"{hours} sa {minutes} dk"
+    if minutes:
+        return f"{minutes} dk {remainder} sn" if remainder else f"{minutes} dk"
+    return "0 dk" if seconds == 0 else f"{remainder} sn"
+
+
+def day(value: str | None) -> str:
+    if not value:
+        return "kayıtlı değil"
+    year, month, date_ = value.split("-")
+    return f"{date_}.{month}.{year}"
+
+
+def route_name(number: int | None, vehicle_id: str | None) -> str:
+    return f"Rota {number:02d} ({vehicle_id})" if number else f"Rota ({vehicle_id})"
 
 
 class OfflineMockProvider:
@@ -336,7 +364,7 @@ class OfflineMockProvider:
                     f"{kilometres(summary['total_distance_m'])} ve {duration(summary['total_duration_seconds'])}."
                 )
                 traffic = "trafik verisi kullanılmadı" if summary["traffic"] == "none" else "trafik durumu kayıtlı değil"
-                lines.append(f"Yol verisi tarihi {summary['road_data_date'] or 'kayıtlı değil'}, {traffic}.")
+                lines.append(f"Yol verisi tarihi {day(summary['road_data_date'])}, {traffic}.")
         delivery = results.get("get_delivery_exception")
         if delivery:
             name = delivery["delivery_id"]
@@ -344,7 +372,8 @@ class OfflineMockProvider:
                 lines.append(f"{name} bu çalışmanın kapsamında değil.")
             elif delivery["assigned"]:
                 lines.append(
-                    f"{name} {delivery['vehicle_id']} rotasında {delivery['stop_number']}. durak. "
+                    f"{name} {route_name(delivery['route_number'], delivery['vehicle_id'])} içinde "
+                    f"{delivery['stop_number']}. durak. "
                     f"Varış {clock(delivery['arrival_seconds'])}, hizmet başlangıcı "
                     f"{clock(delivery['service_start_seconds'])}."
                 )
@@ -358,7 +387,7 @@ class OfflineMockProvider:
             span = f" İlk varış {clock(stops[0]['arrival_seconds'])}, son ayrılış {clock(stops[-1]['departure_seconds'])}." if stops else ""
             geometry = "yol ağı geometrisi var" if route["geometry_status"] == "available" else "geometri yok"
             lines.append(
-                f"{route['vehicle_id']} rotası {len(stops)} durak, {kilometres(route['distance_m'])}, "
+                f"{route_name(route['route_number'], route['vehicle_id'])}: {len(stops)} durak, {kilometres(route['distance_m'])}, "
                 f"{duration(route['duration_seconds'])}, yük {route['load_units']}/{route['capacity_units']}.{span} "
                 f"Harita çizgisi: {geometry}."
             )
@@ -406,7 +435,8 @@ def sources_for(conversation: Conversation, pinned: PinnedContext) -> list[Sourc
     if delivery and delivery["requested"]:
         sources.append(Source(kind="delivery", id=delivery["delivery_id"], label=f"Teslimat {delivery['delivery_id']}"))
     if "get_route_timeline" in results:
-        sources.append(Source(kind="route", id=pinned.vehicle_id, label=f"Rota {pinned.vehicle_id}"))
+        route = results["get_route_timeline"]
+        sources.append(Source(kind="route", id=pinned.vehicle_id, label=route_name(route["route_number"], pinned.vehicle_id)))
     return sources
 
 

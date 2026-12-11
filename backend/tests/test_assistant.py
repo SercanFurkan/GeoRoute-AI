@@ -89,7 +89,8 @@ def test_unassigned_delivery_answer_uses_the_recorded_reason(client):
     assert body["provider"] == "offline_mock"
     assert "Teslimat zaman aralığına yetişilemiyor" in body["answer"]
     assert "3 teslimattan 2 atandı" in body["answer"]
-    assert "trafik verisi kullanılmadı" in body["answer"]
+    assert "Yol verisi tarihi 16.02.2024, trafik verisi kullanılmadı" in body["answer"]
+    assert "Zaman aralıklı (CVRPTW)" in body["answer"]
     assert body["tool_calls"] == [
         {"name": "get_run_summary", "ok": True}, {"name": "get_delivery_exception", "ok": True},
     ]
@@ -106,11 +107,11 @@ def test_unassigned_delivery_answer_uses_the_recorded_reason(client):
 def test_assigned_delivery_and_route_timeline(client):
     test_client, _ = client
     delivery = ask(test_client, delivery_id="ANK-D-001").json()
-    assert "ANK-V-01 rotasında 1. durak. Varış 08:41, hizmet başlangıcı 09:00." in delivery["answer"]
+    assert "Rota 01 (ANK-V-01) içinde 1. durak. Varış 08:41, hizmet başlangıcı 09:00." in delivery["answer"]
     route = ask(test_client, vehicle_id="ANK-V-01").json()
     assert route["status"] == "answered"
-    assert "ANK-V-01 rotası 2 durak, 42,4 km, 6 sa 12 dk, yük 10/120." in route["answer"]
-    assert route["sources"][-1] == {"kind": "route", "id": "ANK-V-01", "label": "Rota ANK-V-01"}
+    assert "Rota 01 (ANK-V-01): 2 durak, 42,4 km, 6 sa 12 dk, yük 10/120." in route["answer"]
+    assert route["sources"][-1] == {"kind": "route", "id": "ANK-V-01", "label": "Rota 01 (ANK-V-01)"}
 
 
 def test_unknown_reason_is_not_invented(client):
