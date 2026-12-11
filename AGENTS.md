@@ -4,6 +4,7 @@ GeoRoute AI is an independent GIS and logistics planning product for a Başarsof
 
 ## Engineering execution
 
+- Start every session by reading [the handoff note](docs/HANDOFF.md) and finish it by updating that note and committing. Codex and Claude Code share it; only one agent writes at a time. Claude Code reads these rules through CLAUDE.md and mirrors the agent profiles in .claude/agents/.
 - Project owner is Sercan Furkan Gümüşdoğrayan. Read [the engineering skill](.agents/skills/georoute-engineering/SKILL.md), [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md) and [progress](docs/PROGRESS.md) before assigning or starting a new engineering slice. Preserve the Phase 0 design decisions and use prior evidence without rerunning the research.
 - Follow [ownership and agent responsibilities](docs/AGENT_RESPONSIBILITIES.md). The Team Leader assigns exact files and freezes the [API contract](docs/API_CONTRACT.md) before separate frontend and backend work. Use up to four concurrent native subagents. Use verified GPT-6.2 Sol High for architecture, complex solver work and critical review, and Medium for standard implementation when available.
 - Every specialist reports completed work, modified files, verification evidence, risks and blockers. The Team Leader independently verifies agent claims against the workspace and executed commands.
