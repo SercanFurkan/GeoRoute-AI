@@ -69,3 +69,26 @@ Frontend düzeltmelerinden sonra aynı inceleyici rolü yeni kodu (Vite, 127.0.0
 | İşlevsel bütünlük | 8 | Denenen tüm görünür eylemler çalıştı. Playwright 7 geçti. |
 
 Döngü 1'deki P0-1, P1-1–P1-7 düzeltildi. P1-8 kısmi. Sonuç **kabul edilmedi** (6/8 kategori ≥ 8). Döngü 3 hedefi: haritada seçili rota etiketi, yalnız seçili rotayı gösterme ve renksiz rota ayrımı, 390'da duraktan rotaya dönüş, sürekli canlı bölge, tek kaynaktan örnek hizmet günü, biçim kalıntıları, dokunmatik yönerge metni.
+
+### Döngü 3 · 11 Aralık 2026 (son döngü, P08 asistan dahil)
+
+İnceleyici yeni frontend ve yeni backend'i (Vite → yerel API → PostGIS, yerel OSRM) ve 17 görüntüyü inceledi. Asistan akışının tamamı (öneri, serbest soru, kaynak, Kayıtta göster, 502 sonrası Tekrar iste, eski bağlam, tamamlanmamış çalışmada gizlenme) ve 1440→1280→390→1440 geçişinde seçim korunması sınandı. Yalnız salt okunur `POST /assistant/ask` gönderildi. Gerçek ekran okuyucu kullanılmadı.
+
+| Kategori | Puan | Belirleyici kanıt |
+| --- | ---: | --- |
+| Görsel incelik | 8 | Dört boyutta altlık tam, 320 px ve %200'de dış taşma yok, menü sarıyor. Yakın zoomda durak numarası rota etiketine biniyor. |
+| Özgünlük | 8 | Rota çipleri (R1, seçilince "Rota 02"), elmas atanamayan, satır içi bağlamsal asistan, sohbet yüzeyi yok. |
+| Kullanılabilirlik | 8 | Asistan akışı uçtan uca çalışıyor, mock sağlayıcının soruyu yorumlamadığı açıkça yazılı. 390'da duraktan rotaya dönüş odağı doğru durağa getiriyor. |
+| Bilgi hiyerarşisi | 8 | Kaynak ve altlık bilgisi harita başlığında, ilk ekranda. Asistanda sabit kapsam satırı ve okunan kayıtlar. |
+| Harita etkileşimi | 7 | Seçili rota etiketi ve "Yalnız seçili rotayı göster" geldi. 390 özet kartı seçili durağı örtüyordu, genel görünümde R2/R4 etiketleri çakışmada düşüyor. |
+| Tutarlılık | 7 | Asistan metni arayüzden farklı biçim kullanıyordu (17 sa 20 dk ↔ 17 sa 19 dk, VRPTW ↔ Zaman aralıklı (CVRPTW), ISO tarih, "Rota ANK-V-03" ↔ "Rota 02"). |
+| Erişilebilirlik | 7 | Tek sürekli canlı bölge, asistanda odak yönetimi ve geri dönüşü. "Bağlamı güncelle" sonrası odak kayboluyordu, bazı durum bölgeleri koşullu, genel görünümde renksiz rota ayrımı eksik, ekran okuyucu örneklemesi yok. |
+| İşlevsel bütünlük | 8 | Denenen tüm görünür eylemler çalıştı, hata sonrası önceki yanıt korunuyor. |
+
+Kritik akışlar: P05 geçti, P08 asistan kısmı geçti, P02 koşullu, P01/P03 ekip kanıtıyla koşullu, P04/P06/P07 kısmi.
+
+**Sonuç: kabul bekliyor.** Üç döngü tamamlandı, 5/8 kategori 8/10.
+
+Döngü sonrası lider düzeltmeleri (yeniden puanlanmadı): 390 seçim özeti haritanın dışına, akışa alındı ve durağı örtmüyor. Asistan metni arayüzle aynı biçimi kullanıyor (aşağı yuvarlanan süre, `16.02.2024`, algoritma adları, "Rota 01 (ANK-V-02)"); canlı yanıt "17 sa 19 dk" ve "Rota 01 (ANK-V-02)" verdi. "Bağlamı güncelle" odağı asistan başlığına taşıyor. Telefon görüntüleri dokunmatik öykünmeyle alınıyor. Backend 90 test, Playwright 11 test ve yalıtılmış `live.spec.ts` geçti.
+
+Kalan ihlaller: genel görünümde R2/R4 rota etiketinin çakışmada düşmesi ve ortak koridorda çip konumu (`MapWorkspace.tsx` etiket katmanı, `icon-allow-overlap`), durak numaralarının rota etiketini örtmesi, asistan ve diyaloglardaki koşullu durum bölgeleri (`AssistantPanel.tsx`, `RunPanels.tsx`, `PlanningDialogs.tsx`), "Çalışma alanına geç" hedefinde `tabindex` eksikliği, gerçek ekran okuyucu (VoiceOver) örneklemesi. Bu maddeler yeniden inceleme gerektirir.
