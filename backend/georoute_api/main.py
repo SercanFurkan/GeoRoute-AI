@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
 from georoute_api.settings import Settings
-from georoute_api import gis_routes, planning, runs
+from georoute_api import assistant, gis_routes, planning, runs
 
 
 class LivenessStatus(BaseModel):
@@ -30,6 +30,7 @@ app = FastAPI(title="GeoRoute AI API", version="0.2.0", lifespan=runs.lifespan)
 app.include_router(planning.router)
 app.include_router(gis_routes.router)
 app.include_router(runs.router)
+app.include_router(assistant.router)
 
 
 @app.exception_handler(RequestValidationError)

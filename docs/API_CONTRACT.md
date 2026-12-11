@@ -43,3 +43,18 @@ Uygulama gösterimi operasyonel veri, içe aktarılan veri ve sentetik örneği 
 Tamamlanan sonuç `requested_ids, assigned_ids, unassigned, routes, total_distance_m, total_travel_seconds, total_service_seconds, total_duration_seconds, runtime_ms, status, solver_status` içerir. OR-Tools tam kapsama ve kurtarma durumları ayrı kaydedilir. Rota `vehicle_id, stops, distance_m, travel_seconds, service_seconds, duration_seconds, load_units, capacity_units, geometry, fuel_litres, fuel_cost_try` taşır. Durak `delivery_id, arrival_seconds, service_start_seconds, departure_seconds`. Atanmayan `delivery_id, reason`. Yeni sonuçlar `locations:{deliveries,depots}` altında değişmez ad, kimlik ve konum, ayrıca matris özeti, yol kaynağı ve yapılandırılmış grafik kimliğini saklar. Rota geometri yokluğu çalışma metriklerini değiştirmez. Sonuçlar kalkış ve dönüş depolarını içerir. CVRP müşteri zaman penceresini atlayan ayrı kapasite modudur. CVRPTW ve iki referans yöntem müşteri pencerelerine uyar. Karşılaştırma farklı kısıt rejimlerini eşdeğer kabul etmez.
 
 Çalışma kimlikleri UUID, teslimat ve kaynak kimlikleri sabit ASCII. Çalışma zamanı UTC, hizmet günü Europe/Istanbul. Mesafe metre, süre saniye, talep/kapasite birimsiz yük ölçeği. GeoJSON WGS84 ve sıra `[boylam, enlem]`. Farklar aynı istenen ve atanan kimlikler, hizmet günü, kısıt rejimi, yol tarihi/profili ve matris ile hesaplanır. Süre farkı toplam plan süresi üzerinden. Temel sıfırda yüzdelik fark boştur.
+
+## Phase 5 · bağlamsal asistan
+
+`POST /assistant/ask` salt okunurdur, planı veya çalışmayı değiştirmez. İstek `{question, context:{run_id, delivery_id?, vehicle_id?}}`. Soru boşluk kırpıldıktan sonra 1–500 karakter. Fazla alan, biçimsiz kimlik ve boş soru 422. Bilinmeyen çalışma 404 `run_not_found`.
+
+| Alan | Yanıt anlamı |
+| --- | --- |
+| `status` | `answered` veya `insufficient_source`. Çalışma tamamlanmadıysa ya da seçili kayıt çalışmanın sonucunda yoksa ikincisi. |
+| `answer` | Türkçe metin, en çok 2000 karakter. Yalnız araç çıktılarındaki kayıtlı değerlere dayanır. Kayıtlı neden yoksa **Neden belirtilmedi**. |
+| `provider` | `offline_mock`. Ücretli sağlayıcı sahibin onayı ve sunucu yapılandırması olmadan etkinleşmez. |
+| `context` | Sunucunun sabitlediği `{run_id, run_revision, current_revision, stale, delivery_id, vehicle_id}`. Plan revizyonu çalışmadan farklıysa `stale: true`. |
+| `tool_calls` | Çalıştırılan araçlar `{name, ok}`. Argüman ve çıktı yanıtta yer almaz. |
+| `sources` | Uygulamanın ürettiği `{kind:"run"|"delivery"|"route", id, label}` bağlantıları. Sağlayıcı kaynak üretemez. |
+
+Araç izin listesi: `get_run_summary(run_id)`, `get_delivery_exception(run_id, delivery_id)`, `get_route_timeline(run_id, vehicle_id)`. Giriş ve çıkış modelleri Pydantic `strict=True, extra="forbid"`. Araçlar yalnız sabitlenmiş çalışmayı ve sabitlenmiş kaydı okuyabilir, aksi `out_of_scope`. Çıktılarda ad, adres ve plaka yoktur. En çok 4 araç çağrısı ve 3 sağlayıcı turu, aşılırsa 502 `assistant_tool_limit`. Sağlayıcı hatası 502 `assistant_provider_failed`, sağlayıcı yapılandırılmamışsa 503 `assistant_unavailable`. `GEOROUTE_ASSISTANT_PROVIDER` varsayılanı `offline`.
