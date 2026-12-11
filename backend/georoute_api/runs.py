@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, Response
+from ortools import __version__ as ortools_version
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import bindparam, create_engine, text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -20,12 +21,17 @@ from sqlalchemy.engine import Connection, Engine, URL
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
+from georoute_api.costs import compare_estimates, estimate_fuel
+# Import the solver on the main thread at module load: its guarded SWIG import uses
+# the process-global warnings state (see optimization.py) and must not race the worker.
+from georoute_api.optimization import InvalidSolution, SolverFailure, solve
 from georoute_api.planning import DbConnection, problem, revision_for_write, workspace_snapshot
 from georoute_api.routing import MAX_MATRIX_POINTS, RoadNetwork, RoutingUnavailable
 from georoute_api.settings import Settings
 
 
 Algorithm = Literal["sequential", "nearest", "cvrp", "vrptw"]
+Objective = Literal["distance", "duration"]
 RunStatus = Literal["queued", "running", "completed", "failed"]
 Revision = Annotated[int, Field(strict=True, ge=0, le=2**63 - 1)]
 TimeLimit = Annotated[int, Field(strict=True, ge=1, le=60)]
@@ -51,6 +57,7 @@ class RunRequest(BaseModel):
     algorithm: Algorithm
     service_date: date
     time_limit_seconds: TimeLimit
+    objective: Objective = "distance"
     fuel_l_per_100_km: Fuel | None = None
     fuel_price_try_per_l: Fuel | None = None
 
@@ -95,6 +102,16 @@ class RunComparison(BaseModel):
     duration_delta_percent: float | None
     added_assigned_ids: list[str]
     removed_assigned_ids: list[str]
+    cost_savings: dict | None = None
+    cost_savings_reason: str | None = None
+
+
+class RouteGeometryCollection(BaseModel):
+    type: Literal["FeatureCollection"]
+    features: list[dict]
+    run_id: UUID
+    road_source: dict | None
+    missing_geometry_vehicle_ids: list[str]
 
 
 router = APIRouter(prefix="/api/v1", tags=["runs"])
@@ -138,7 +155,7 @@ def submit_run(
             f"SELECT {PUBLIC_COLUMNS} FROM planning_runs WHERE idempotency_key = :key"
         ), {"key": idempotency_key}).mappings().one_or_none()
         if replay is not None:
-            if replay["request"] != request_data:
+            if RunRequest.model_validate(replay["request"]).model_dump(mode="json") != request_data:
                 raise problem(409, "idempotency_conflict", "İş anahtarı farklı bir çalışma için kullanıldı.")
             response.headers["Location"] = f"/api/v1/runs/{replay['id']}"
             return dict(replay)
@@ -228,7 +245,11 @@ def compare_runs(baseline: dict, candidate: dict) -> dict:
     assigned_before = set((baseline["result"] or {}).get("assigned_ids", []))
     assigned_after = set((candidate["result"] or {}).get("assigned_ids", []))
     distance_delta = duration_delta = distance_percent = duration_percent = None
+    savings, savings_reason = None, reason
     if reason is None:
+        savings, savings_reason = compare_estimates(
+            baseline["result"].get("cost_estimate"), candidate["result"].get("cost_estimate"),
+        )
         previous, current = baseline["result"], candidate["result"]
         distance_delta = current["total_distance_m"] - previous["total_distance_m"]
         duration_delta = current["total_duration_seconds"] - previous["total_duration_seconds"]
@@ -243,12 +264,42 @@ def compare_runs(baseline: dict, candidate: dict) -> dict:
         "duration_delta_seconds": duration_delta, "duration_delta_percent": duration_percent,
         "added_assigned_ids": sorted(assigned_after - assigned_before),
         "removed_assigned_ids": sorted(assigned_before - assigned_after),
+        "cost_savings": savings, "cost_savings_reason": savings_reason,
     }
 
 
 @router.get("/runs/{id}/comparison", response_model=RunComparison)
 def comparison(id: UUID, baseline_id: UUID, connection: DbConnection) -> dict:
     return compare_runs(run_record(connection, baseline_id), run_record(connection, id))
+
+
+@router.get("/runs/{id}/geometry", response_model=RouteGeometryCollection)
+def route_geometry(id: UUID, connection: DbConnection) -> dict:
+    record = run_record(connection, id)
+    if record["status"] != "completed":
+        raise problem(409, "run_not_completed", "Çalışma tamamlanmadan rota geometrisi alınamaz.")
+    result = record["result"]
+    features, missing = [], []
+    for route in result["routes"]:
+        if route.get("geometry") is None:
+            missing.append(route["vehicle_id"])
+            continue
+        features.append({
+            "type": "Feature",
+            "id": route["vehicle_id"],
+            "geometry": route["geometry"],
+            "properties": {
+                "vehicle_id": route["vehicle_id"],
+                "stop_ids": [stop["delivery_id"] for stop in route["stops"]],
+                "distance_m": route["distance_m"],
+                "travel_seconds": route["travel_seconds"],
+                "geometry_source": "road_network",
+            },
+        })
+    return {
+        "type": "FeatureCollection", "features": features, "run_id": record["id"],
+        "road_source": result.get("road_source"), "missing_geometry_vehicle_ids": missing,
+    }
 
 
 def fingerprint(value: object) -> str:
@@ -306,10 +357,6 @@ def enrich_routes(
                 pass
         route["geometry"] = geometry
         route["geometry_status"] = "available" if geometry is not None else "unavailable"
-        if request.fuel_l_per_100_km is not None and request.fuel_price_try_per_l is not None:
-            fuel = route["distance_m"] / 100_000 * request.fuel_l_per_100_km
-            route["fuel_litres"] = round(fuel, 3)
-            route["fuel_cost_try"] = round(fuel * request.fuel_price_try_per_l, 2)
 
 
 def calculate_run(work: dict, stop: Event) -> tuple[dict, dict]:
@@ -326,13 +373,22 @@ def calculate_run(work: dict, stop: Event) -> tuple[dict, dict]:
     distances, durations = network.matrix(points)
     ensure_active(stop)
 
-    from ortools import __version__ as ortools_version
-
-    from georoute_api.optimization import solve
-
-    result = solve(snapshot, distances, durations, keys, request.algorithm, request.time_limit_seconds)
+    try:
+        result = solve(
+            snapshot, distances, durations, keys, request.algorithm, request.time_limit_seconds,
+            request.objective,
+        )
+    except SolverFailure as error:
+        raise RunFailure("solver_failed", "Çözücü geçerli bir model veya rota döndürmedi.") from error
+    except InvalidSolution as error:
+        raise RunFailure("solution_invalid", "Çözüm bağımsız kısıt denetiminden geçmedi.") from error
     ensure_active(stop)
     enrich_routes(result["routes"], dict(zip(keys, points, strict=True)), network, request, stop)
+    # No plan means no estimate: never report a 0 TRY cost for a run without routes.
+    result["cost_estimate"] = None if result["total_distance_m"] is None else estimate_fuel(
+        result["routes"], request.fuel_l_per_100_km, request.fuel_price_try_per_l,
+    )
+    result["algorithm"] = request.algorithm
     ensure_active(stop)
 
     source = {

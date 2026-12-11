@@ -178,6 +178,12 @@ def test_completed_run_comparison_uses_frozen_metrics_and_provenance(runs_worksp
         assert comparison["comparable"]
         assert comparison["distance_delta_m"] == comparison["duration_delta_seconds"] == 0
         assert comparison["added_assigned_ids"] == comparison["removed_assigned_ids"] == []
+        assert result["cost_estimate"]["measured"] is False
+        assert result["cost_estimate"]["total_fuel_cost_try"] == 9.9
+        assert comparison["cost_savings"]["estimated_cost_savings_try"] == 0
+        assert comparison["cost_savings_reason"] is None
+        geometry = client.get(f"/api/v1/runs/{baseline_id}/geometry").json()
+        assert geometry["features"] == [] and geometry["missing_geometry_vehicle_ids"] == ["vehicle"]
 
         cvrp_id = client.post("/api/v1/runs", json={**body, "revision": 4, "algorithm": "cvrp"}).json()["id"]
         assert wait_for_run(client, cvrp_id)["status"] == "completed"
@@ -229,8 +235,54 @@ def test_geometry_budget_skips_later_routes_but_keeps_fuel(monkeypatch):
     request = runs.RunRequest(**RUN_REQUEST, fuel_l_per_100_km=10, fuel_price_try_per_l=45)
 
     runs.enrich_routes(routes, points, SlowNetwork(), request, Event())
+    estimate = runs.estimate_fuel(routes, request.fuel_l_per_100_km, request.fuel_price_try_per_l)
 
+    assert estimate["total_fuel_litres"] == 0.44 and estimate["measured"] is False
     assert [route["geometry"] for route in routes] == [geometry, None]
     assert [route["geometry_status"] for route in routes] == ["available", "unavailable"]
     assert [route["fuel_litres"] for route in routes] == [0.22, 0.22]
     assert [route["fuel_cost_try"] for route in routes] == [9.9, 9.9]
+
+
+class GeometryRoadNetwork(SmallRoadNetwork):
+    line = {"type": "LineString", "coordinates": [[32.75, 39.92], [32.8, 39.9], [32.75, 39.92]]}
+
+    def geometry(self, points):
+        return self.line
+
+
+class FailingMatrixNetwork(SmallRoadNetwork):
+    def matrix(self, points):
+        raise RoutingUnavailable("Test matrix outage")
+
+
+def test_geometry_retrieval_objective_and_failed_run_isolation(runs_workspace, monkeypatch):
+    network = GeometryRoadNetwork()
+    monkeypatch.setattr(RoadNetwork, "from_env", lambda: network)
+    monkeypatch.setenv("GEOROUTE_ROAD_GRAPH_ID", "sha256:test-graph-v1")
+    with TestClient(app) as client:
+        add_workspace(client)
+        body = {**RUN_REQUEST, "revision": 3, "algorithm": "vrptw", "objective": "duration"}
+        assert client.post("/api/v1/runs", json={**body, "objective": "cost"}).status_code == 422
+        good_id = client.post("/api/v1/runs", json=body).json()["id"]
+        good = wait_for_run(client, good_id)
+        assert good["status"] == "completed"
+        result = good["result"]
+        assert result["algorithm"] == "vrptw" and result["objective"] == "duration"
+        assert result["solution_quality"] in {"feasible", "proven_optimal"}
+        assert result["validation"]["passed"] and not any(result["validation"]["violations"].values())
+        assert result["cost_estimate"] is None
+
+        collection = client.get(f"/api/v1/runs/{good_id}/geometry").json()
+        feature, = collection["features"]
+        assert feature["geometry"] == GeometryRoadNetwork.line
+        assert feature["properties"]["stop_ids"] == ["delivery"]
+        assert collection["road_source"]["provider"] == "osrm"
+
+        network.__class__ = FailingMatrixNetwork
+        failed_id = client.post("/api/v1/runs", json={**body, "algorithm": "cvrp"}).json()["id"]
+        failed = wait_for_run(client, failed_id)
+        assert failed["error"]["code"] == "routing_unavailable"
+        assert client.get(f"/api/v1/runs/{failed_id}/geometry").status_code == 409
+        assert client.get(f"/api/v1/runs/{good_id}").json() == good
+        assert client.get(f"/api/v1/runs/{uuid4()}/geometry").status_code == 404
