@@ -13,6 +13,7 @@ import {
   type StyleSpecification,
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { routeDash, routeSlotCount } from "./runs-api";
 import "./map.css";
 
 setWorkerUrl(workerUrl);
@@ -37,6 +38,8 @@ export interface MapRoute {
   color: string;
   name: string;
   source?: "road-network" | "schematic";
+  /** Colour/pattern slot (0-based). Defaults to the position in `routes`. */
+  slot?: number;
 }
 
 type PointIdentity = Pick<MapPoint, "id" | "kind">;
@@ -67,7 +70,8 @@ const pointSource = "georoute-planning-points";
 const routeSource = "georoute-planning-routes";
 const anchorSource = "georoute-planning-route-anchors";
 const pointLayers = ["georoute-delivery", "georoute-unassigned", "georoute-depot"];
-const routeLayers = ["georoute-route-path", "georoute-schematic-path"];
+const pathLayers = Array.from({ length: routeSlotCount }, (_, slot) => `georoute-route-path-${slot}`);
+const routeLayers = [...pathLayers, "georoute-schematic-path"];
 const emptyPoints: readonly MapPoint[] = [];
 const emptyRoutes: readonly MapRoute[] = [];
 const coordinateFormat = new Intl.NumberFormat("tr-TR", {
@@ -111,7 +115,7 @@ const layerIds: Record<LayerKey, string[]> = {
   deliveries: ["georoute-delivery"],
   depots: ["georoute-depot", "georoute-depot-label"],
   routes: [
-    "georoute-route-casing", "georoute-route-path", "georoute-schematic-path", "georoute-route-label",
+    "georoute-route-casing", ...routeLayers, "georoute-route-label",
     "georoute-route-label-selected", "georoute-route-anchor", "georoute-route-anchor-selected",
   ],
   numbers: ["georoute-stop-number", "georoute-stop-number-selected"],
@@ -261,6 +265,7 @@ function routesGeoJson(routes: readonly MapRoute[], selected: string | null): Fe
         selected: route.id === selected,
         dim: Boolean(selected) && route.id !== selected,
         index,
+        slot: (route.slot ?? index) % routeSlotCount,
         shortLabel: routeLabelKey(route, false),
         longLabel: routeLabelKey(route, true),
       },
@@ -270,11 +275,13 @@ function routesGeoJson(routes: readonly MapRoute[], selected: string | null): Fe
 
 const metersPerDegreeLat = 110_540;
 const metersPerDegreeLng = 111_320 * Math.cos((ankara[1] * Math.PI) / 180);
-const anchorCandidates = 28;
+const anchorCandidates = 60;
+// Anchors keep at least this clearance (m) from stops, other labels and other routes' lines when the geometry allows.
+const clearanceCap = 260;
 
-// One label position per route, taken from the geometry. Candidates are spread along the route and
-// the one farthest from stops and from earlier routes' labels wins, so shared corridors and stop
-// numbers do not hide it. These labels are placed first and may overlap, so every route keeps one.
+// One label position per route, taken from the geometry. Candidates are spread along the route and the one
+// with the most clearance from stops, from earlier routes' labels and from other routes' lines wins, so shared
+// corridors and stop numbers do not hide it. These labels are placed first and may overlap, so every route keeps one.
 function routeAnchorsGeoJson(
   routes: readonly MapRoute[],
   points: readonly MapPoint[],
@@ -286,12 +293,15 @@ function routeAnchorsGeoJson(
     point.latitude * metersPerDegreeLat,
     point.kind === "depot" ? 0.4 : 1,
   ]);
+  const metricLines = routes.map((route) => route.geometry.coordinates.map(([longitude, latitude]) =>
+    [longitude * metersPerDegreeLng, latitude * metersPerDegreeLat]));
   const chosen: number[][] = [];
   const features: FeatureCollection<Point>["features"] = [];
   routes.forEach((route, index) => {
     const line = route.geometry.coordinates;
     if (line.length < 2) return;
-    const metric = line.map(([longitude, latitude]) => [longitude * metersPerDegreeLng, latitude * metersPerDegreeLat]);
+    const metric = metricLines[index];
+    const others = metricLines.filter((_, other) => other !== index);
     const cumulative = [0];
     for (let step = 1; step < metric.length; step++) {
       cumulative.push(cumulative[step - 1] + Math.hypot(metric[step][0] - metric[step - 1][0], metric[step][1] - metric[step - 1][1]));
@@ -300,7 +310,7 @@ function routeAnchorsGeoJson(
     if (!(length > 0)) return;
     let best: { score: number; coordinates: [number, number]; metric: number[] } | undefined;
     let segment = 1;
-    for (let candidate = 3; candidate <= anchorCandidates - 4; candidate++) {
+    for (let candidate = 6; candidate <= anchorCandidates - 7; candidate++) {
       const fraction = (candidate + 0.5) / anchorCandidates;
       const distance = fraction * length;
       while (segment < cumulative.length - 1 && cumulative[segment] < distance) segment++;
@@ -314,7 +324,14 @@ function routeAnchorsGeoJson(
       for (const stop of stops) nearestStop = Math.min(nearestStop, Math.hypot(stop[0] - here[0], stop[1] - here[1]) * stop[2]);
       let nearestAnchor = Number.POSITIVE_INFINITY;
       for (const other of chosen) nearestAnchor = Math.min(nearestAnchor, Math.hypot(other[0] - here[0], other[1] - here[1]));
-      const score = Math.min(nearestAnchor, nearestStop) - Math.abs(fraction - 0.5) * 100;
+      // A chip on a corridor shared with another route would sit on both lines and name neither.
+      let nearestLine = Number.POSITIVE_INFINITY;
+      for (const other of others) {
+        for (let vertex = 0; vertex < other.length; vertex += 1) {
+          nearestLine = Math.min(nearestLine, Math.hypot(other[vertex][0] - here[0], other[vertex][1] - here[1]));
+        }
+      }
+      const score = Math.min(nearestAnchor, nearestStop, nearestLine * 1.4, clearanceCap) - Math.abs(fraction - 0.5) * 100;
       if (!best || score > best.score) {
         const [a, b] = [line[segment - 1], line[segment]];
         best = { score, metric: here, coordinates: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] };
@@ -366,20 +383,35 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
     },
   });
 
-  routeLayers.forEach((id, index) => {
+  // One layer per colour/pattern slot: the dash pattern is a second route encoding next to the colour and the chip.
+  pathLayers.forEach((id, slot) => {
+    const dash = routeDash(slot);
     map.addLayer({
       id,
       type: "line",
       source: routeSource,
-      filter: ["==", ["get", "schematic"], index === 1],
-      layout: { "line-cap": "round", "line-join": "round" },
+      filter: ["all", ["==", ["get", "schematic"], false], ["==", ["get", "slot"], slot]],
+      layout: { "line-cap": dash.length ? "butt" : "round", "line-join": "round" },
       paint: {
         "line-color": ["get", "color"],
         "line-width": ["case", selected, 5, hovered, 4, 3],
         "line-opacity": routeOpacity,
-        ...(index === 1 ? { "line-dasharray": [2, 2] } : {}),
+        ...(dash.length ? { "line-dasharray": [...dash] } : {}),
       },
     });
+  });
+  map.addLayer({
+    id: "georoute-schematic-path",
+    type: "line",
+    source: routeSource,
+    filter: ["==", ["get", "schematic"], true],
+    layout: { "line-cap": "butt", "line-join": "round" },
+    paint: {
+      "line-color": ["get", "color"],
+      "line-width": ["case", selected, 5, hovered, 4, 3],
+      "line-opacity": routeOpacity,
+      "line-dasharray": [2, 2],
+    },
   });
 
   // Repeating labels along the line. They are optional: a collision with a stop number or another
@@ -678,6 +710,9 @@ export function MapWorkspace({
   const mapRef = useRef<Map | null>(null);
   const appliedFocus = useRef<number | null>(null);
   const appliedFit = useRef<number | null>(null);
+  // 0: nothing fitted yet, 1: fitted to the points, 2: fitted to the routes. Never moves the camera again after that.
+  const initialFit = useRef<0 | 1 | 2>(0);
+  const cameraMoved = useRef(false);
   const [mapState, setMapState] = useState<MapState>("loading");
   const [basemap, setBasemap] = useState<Basemap>("loading");
   const [basemapDate, setBasemapDate] = useState<string>();
@@ -710,6 +745,19 @@ export function MapWorkspace({
   });
 
   const applyLayers = useEffectEvent((map: Map) => applyLayerState(map, layers));
+
+  // The camera fits the plan once, when its data first reaches the map (routes refine it once, only if nothing moved the
+  // camera meanwhile). It is instant, so reduced-motion preferences are respected, and later data never moves it.
+  const fitInitial = useEffectEvent((map: Map) => {
+    const container = map.getContainer();
+    // A hidden map (phone list view) has no size; the resize event retries when it becomes visible.
+    if (!container.clientWidth || !container.clientHeight || initialFit.current === 2) return;
+    if (initialFit.current === 1 && (cameraMoved.current || routes.length === 0)) return;
+    const bounds = new LngLatBounds();
+    for (const { geometry } of routes) for (const [longitude, latitude] of geometry.coordinates) bounds.extend([longitude, latitude]);
+    for (const point of points) bounds.extend([point.longitude, point.latitude]);
+    if (moveCamera(map, bounds)) initialFit.current = routes.length > 0 ? 2 : 1;
+  });
 
   const getHit = useEffectEvent((map: Map, event: MapMouseEvent) => {
     const feature = (onSelectPoint && pointHit(map, event)) || (onSelectRoute && routeHit(map, event));
@@ -799,7 +847,12 @@ export function MapWorkspace({
     const setReady = (ready: boolean) => { container.dataset.mapReady = String(ready); };
     setReady(false);
     map.on("idle", () => setReady(true));
-    map.on("movestart", () => setReady(false));
+    map.on("movestart", (event) => {
+      setReady(false);
+      // Only the user's own gestures count; resize() and programmatic moves carry no original event.
+      if (event.originalEvent) cameraMoved.current = true;
+    });
+    map.on("resize", () => fitInitial(map));
     map.on("sourcedataloading", () => setReady(false));
     map.on("styleimagemissing", (event) => addMissingImage(map, event.id));
 
@@ -820,6 +873,7 @@ export function MapWorkspace({
       refreshPoints(map);
       refreshRoutes(map);
       applyLayers(map);
+      fitInitial(map);
       setMapState("available");
       if (!fallback) setBasemap("configured");
     });
@@ -890,12 +944,18 @@ export function MapWorkspace({
 
   useEffect(() => {
     const map = mapRef.current;
+    if (map && mapState === "available") fitInitial(map);
+  }, [mapState, points, routes]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map || mapState !== "available" || !focusRequest || appliedFocus.current === focusRequest.serial) return;
     const point = focusRequest.kind
       ? pointIndex.get(pointKey({ kind: focusRequest.kind, id: focusRequest.pointId }))
       : points.find((entry) => entry.id === focusRequest.pointId);
     if (!point) return;
     appliedFocus.current = focusRequest.serial;
+    cameraMoved.current = true;
     map.resize();
     map.jumpTo({
       center: [point.longitude, point.latitude],
@@ -908,6 +968,7 @@ export function MapWorkspace({
     const map = mapRef.current;
     if (!map || mapState !== "available" || !fitRequest || appliedFit.current === fitRequest.serial) return;
     const ids = new Set(fitRequest.routeIds);
+    cameraMoved.current = true;
     map.resize();
     const matching = routes.filter((route) => ids.has(route.id));
     // Wait only while the requested routes are still arriving; otherwise drop the request so it cannot move
@@ -919,16 +980,19 @@ export function MapWorkspace({
 
   function changeZoom(step: number) {
     const map = mapRef.current;
+    cameraMoved.current = true;
     if (map) map.jumpTo({ zoom: map.getZoom() + step });
   }
 
   function resetCamera() {
+    cameraMoved.current = true;
     mapRef.current?.jumpTo({ center: ankara, zoom: initialZoom });
   }
 
   function fitVisible() {
     const map = mapRef.current;
     if (!map) return;
+    cameraMoved.current = true;
     const bounds = new LngLatBounds();
     if (routes.length && layers.routes) {
       for (const { geometry } of routes) {
@@ -946,6 +1010,7 @@ export function MapWorkspace({
 
   function fitSelectedRoute() {
     const map = mapRef.current;
+    cameraMoved.current = true;
     if (map && activeRoute) moveCamera(map, fitBounds([activeRoute], new Set([activeRoute.id]), points));
   }
 
@@ -1027,7 +1092,7 @@ export function MapWorkspace({
               <span className="map-control-label">Görünüme sığdır</span>
             </button>}
             {activeRoute && <button className="map-control-text" type="button" onClick={fitSelectedRoute} title="Seçili rotaya sığdır">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5 6 7l3 3 4.5-6.5" /><circle cx="2.5" cy="12.5" r="1" /><circle cx="13.5" cy="3.5" r="1" /></svg>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" /><circle cx="8" cy="8" r="1.75" /></svg>
               <span className="map-control-label">Seçili rotaya sığdır</span>
             </button>}
             <button ref={layersButtonRef} className="map-control-text map-layers-toggle" type="button" title="Katmanlar"

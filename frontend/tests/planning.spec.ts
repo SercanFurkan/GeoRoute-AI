@@ -119,15 +119,22 @@ test("shows the run summary with solution quality, estimate labels, validation a
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockPlan(page, () => [richRun("aaaaaaaa-0000-4000-8000-000000000001", "vrptw")]);
   await page.goto("/");
-  await expect(page.locator(".run-source")).toContainText("Uygun çözüm (optimum kanıtı yok)");
-  await expect(page.locator(".run-source")).toContainText("Kısıt denetimi: geçti, 3 kontrol");
+  const stateLine = page.locator(".run-state");
+  await expect(stateLine).toContainText("Uygun çözüm (optimum kanıtı yok)");
+  await expect(stateLine).toContainText("Kısıt denetimi: geçti, 3 kontrol");
+  await expect(stateLine).toContainText("2/3 teslimat atandı, 1 atanamayan teslimat");
   const toggle = page.getByRole("button", { name: "Çalışma özeti" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
-  const summary = page.getByRole("region", { name: "Çalışma özeti" });
+  // The summary is a mode of the single side slot: it never pushes the map and takes focus on its heading.
+  const summary = page.getByRole("complementary", { name: "Çalışma özeti" });
   await expect(summary).toBeVisible();
+  await expect(summary.getByRole("heading", { name: "Çalışma özeti" })).toBeFocused();
   await expect(summary).toContainText("Uygun çözüm (optimum kanıtı yok)");
-  await expect(summary).toContainText("ROUTING_SUCCESS");
+  await expect(summary).toContainText("Çözüm bulundu");
+  await expect(summary).toContainText("Çözücü kodu");
+  await expect(summary).toContainText("54,00 TL");
+  await expect(summary).toContainText("1,2 L");
   await expect(summary).toContainText("12 ms / 5 sn sınır");
   await expect(summary).toContainText("Bekleme");
   await expect(summary.getByText("Tahmini", { exact: true }).first()).toBeVisible();
@@ -135,7 +142,7 @@ test("shows the run summary with solution quality, estimate labels, validation a
   await expect(summary).toContainText("Geçti, 3 kontrol");
   await expect(summary).toContainText("Trafik yöntemi belirtilmedi");
   await summary.getByRole("button", { name: /1 atanamayan teslimatı listele/ }).click();
-  await expect(page.getByRole("heading", { name: "Atanmayan teslimatlar" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Atanamayan teslimatlar" })).toBeFocused();
   const map = await page.locator(".planning-map-canvas canvas").boundingBox();
   expect(map?.width).toBeGreaterThanOrEqual(720);
   expect(map?.height).toBeGreaterThanOrEqual(520);
@@ -283,8 +290,8 @@ test("runs three methods one after another with distinct idempotency keys and no
   });
   await page.route("**/api/v1/runs/*/comparison*", (r) => r.fulfill({ status: 404, json: { detail: { code: "run_not_found", message: "Çalışma bulunamadı." } } }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Algoritma karşılaştırması" }).click();
-  const dialog = page.getByRole("dialog", { name: "Algoritma karşılaştırması" });
+  await page.getByRole("button", { name: "Karşılaştır", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Karşılaştır" });
   await expect(dialog).toContainText("Bu revizyon ve hizmet günü için tamamlanmış çalışma yok");
   const run = dialog.getByRole("button", { name: "Üç yöntemi çalıştır" });
   await run.dblclick();
@@ -298,8 +305,8 @@ test("shows the recorded measurement as a labelled read-only section", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockPlan(page, () => []);
   await page.goto("/");
-  await page.getByRole("button", { name: "Algoritma karşılaştırması" }).click();
-  const dialog = page.getByRole("dialog", { name: "Algoritma karşılaştırması" });
+  await page.getByRole("button", { name: "Karşılaştır", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Karşılaştır" });
   await dialog.getByRole("button", { name: "Kayıtlı ölçüm" }).click();
   await expect(dialog.getByRole("heading", { name: /Kayıtlı ölçüm/ })).toBeVisible();
   await expect(dialog).toContainText("Bu tablo canlı çalışma değildir");

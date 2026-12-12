@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { clock, number } from "./planning-api";
+import { clock, formatCoordinates, number } from "./planning-api";
 import type { Delivery, Depot, ResourceKind, Source, Vehicle, Workspace } from "./planning-api";
 import { formatDuration, routeColor, routeName, runStatusNames, unassignedReasonNames } from "./runs-api";
 import type { RunRecord, RunRoute } from "./runs-api";
@@ -31,7 +31,6 @@ const NAMES = {
 
 const SOURCE_LABEL: Record<Source, string> = { synthetic: "Örnek", import: "İçe aktarılan", manual: "Elle" };
 const collator = new Intl.Collator("tr-TR", { numeric: true, sensitivity: "base" });
-const coordinate = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 5, maximumFractionDigits: 5 });
 const percent = (value: number | null | undefined) => value == null ? null : `%${number.format(value * 100)}`;
 
 type Tone = "ok" | "warn" | "muted";
@@ -160,7 +159,7 @@ function vehicleStatuses(workspace: Workspace, run: RunRecord | null) {
 }
 
 function Location({ record }: { record: Depot }) {
-  return <span className="rt-mono">{coordinate.format(record.latitude)} K · {coordinate.format(record.longitude)} D</span>;
+  return <span className="rt-mono">{formatCoordinates(record.latitude, record.longitude)}</span>;
 }
 
 function sourceColumn<T extends Row>(): Column<T> {
@@ -429,7 +428,7 @@ function DataTable<T extends Row>({ kind, spec, selectedId, onSelect, onEdit, on
                       className={`${column.narrow ? "" : "rt-secondary"} ${column.numeric ? "rt-num" : ""} ${index === 0 ? "rt-first" : ""}`}>
                       <button type="button" className="rt-sort" onClick={() => toggleSort(column.key)}>
                         <span>{column.label}</span>
-                        <span className="rt-sort__mark" aria-hidden="true">{active ? active.direction === "ascending" ? "▲" : "▼" : ""}</span>
+                        <span className="rt-sort__mark" data-state={active ? "active" : "none"} aria-hidden="true">{active ? active.direction === "ascending" ? "▲" : "▼" : "↕"}</span>
                       </button>
                     </th>
                   );

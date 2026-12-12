@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { number } from "./planning-api";
 import {
   algorithmNames,
@@ -6,14 +6,17 @@ import {
   describeRunError,
   formatDistance,
   formatDuration,
+  formatLitres,
   formatRatio,
   formatRuntime,
   objectiveNames,
   optimalityScopeNames,
   resultStatusNames,
+  roadSourceName,
   runErrorActions,
   runStatusNames,
   solutionQualityNames,
+  solverStatusName,
   tryFormat,
   type RunRecord,
   type RunResult,
@@ -47,17 +50,32 @@ export function validationLabel(result: RunResult | null | undefined) {
   return { passed: validation.passed, text: validation.passed ? `geçti, ${validation.checked.length} kontrol` : `başarısız, ${violations} ihlal` };
 }
 
-export function RunSummary({ run, open, id, onShowUnassigned }: {
-  run: RunRecord | null;
-  open: boolean;
+/**
+ * The run summary. On desktop it is the "Çalışma özeti" mode of the single side slot ("panel"), so it never pushes the map.
+ * On the phone it sits inline inside the Çalışma ayrıntısı disclosure ("inline").
+ */
+export function RunSummary({ run, id, mode, onShowUnassigned, onClose, headingRef }: {
+  run: RunRecord;
   id: string;
+  mode: "panel" | "inline";
   onShowUnassigned: () => void;
+  onClose?: () => void;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
 }) {
-  const result = run?.result;
+  const result = run.result;
+  if (!result) return null;
+  const body = <RunSummaryBody run={run} result={result} onShowUnassigned={onShowUnassigned} />;
+  if (mode === "inline") {
+    return <section className="run-summary" id={id} aria-label="Çalışma özeti">{body}</section>;
+  }
   return (
-    <section className="run-summary" id={id} aria-label="Çalışma özeti" data-open={open && Boolean(result)} data-ready={Boolean(result)}>
-      {run && result && <RunSummaryBody run={run} result={result} onShowUnassigned={onShowUnassigned} />}
-    </section>
+    <aside className="plan-inspector run-summary-panel" id={id} aria-label="Çalışma özeti">
+      <header className="panel-heading">
+        <h2 ref={headingRef} tabIndex={-1}>Çalışma özeti</h2>
+        <button className="small-action" type="button" onClick={onClose}>Kapat</button>
+      </header>
+      <div className="inspector-body">{body}</div>
+    </aside>
   );
 }
 
@@ -77,14 +95,14 @@ function RunSummaryBody({ run, result, onShowUnassigned }: { run: RunRecord; res
 
   return (
     <>
-      <p className="run-summary-title"><strong>Çalışma özeti</strong> · {algorithmNames[algorithm]} · <span className="run-id">{run.id.slice(0, 8)}</span> · {runClock.format(new Date(run.created_at))}</p>
+      <p className="run-summary-title">{algorithmNames[algorithm]} · <span className="run-id">{run.id.slice(0, 8)}</span> · {runClock.format(new Date(run.created_at))}</p>
       <div className="run-summary-groups">
         <div className="run-summary-group">
           <h3>Çözüm</h3>
           <dl>
             <Fact label="Sonuç">{resultStatusNames[result.status] ?? result.status}</Fact>
             <Fact label="Çözüm niteliği">{quality ?? "Veri yok"}</Fact>
-            <Fact label="Çözücü durumu"><span className="run-id">{result.solver_status}</span></Fact>
+            <Fact label="Çözücü durumu"><span title={result.solver_status ? `Çözücü kodu: ${result.solver_status}` : undefined}>{solverStatusName(result.solver_status)}</span></Fact>
             <Fact label="Hedef">{appliedObjective(result, run)}</Fact>
             <Fact label="Çalışma süresi">
               {formatRuntime(result.runtime_ms)}{solverBound ? ` / ${number.format(limit)} sn sınır` : " · sınır uygulanmaz"}
@@ -120,7 +138,7 @@ function RunSummaryBody({ run, result, onShowUnassigned }: { run: RunRecord; res
         <div className="run-summary-group">
           <h3>Yakıt <span className="run-estimate-tag">Tahmini</span></h3>
           {estimate ? <dl>
-            <Fact label="Yakıt">{estimate.total_fuel_litres == null ? "Veri yok" : `${number.format(estimate.total_fuel_litres)} L`}</Fact>
+            <Fact label="Yakıt">{formatLitres(estimate.total_fuel_litres)}</Fact>
             <Fact label="Maliyet">{estimate.total_fuel_cost_try == null ? "Veri yok" : tryFormat.format(estimate.total_fuel_cost_try)}</Fact>
             {estimate.fuel_l_per_100_km != null && estimate.fuel_price_try_per_l != null &&
               <Fact label="Varsayım">{number.format(estimate.fuel_l_per_100_km)} L/100 km · {number.format(estimate.fuel_price_try_per_l)} TL/L</Fact>}
@@ -134,7 +152,7 @@ function RunSummaryBody({ run, result, onShowUnassigned }: { run: RunRecord; res
               {validation ? <span data-passed={validation.passed}>{validation.text.charAt(0).toLocaleUpperCase("tr-TR") + validation.text.slice(1)}</span> : "Kayıt yok"}
             </Fact>
             <Fact label="Yol ağı">
-              {source ? `${source.provider.toUpperCase()} / ${source.profile} · ${dateLabel(source.data_date)}` :
+              {source ? `${roadSourceName(source)} · ${dateLabel(source.data_date)}` :
                 run.data_date ? dateLabel(run.data_date) : "Veri yok"}
             </Fact>
             <Fact label="Trafik">{!source ? "Trafik yöntemi belirtilmedi" : source.traffic === "none" ? "Kullanılmadı" : source.traffic}</Fact>
@@ -149,33 +167,41 @@ function RunSummaryBody({ run, result, onShowUnassigned }: { run: RunRecord; res
         Plan bulgusu: toplam talep ({number.format(findings.requested_demand_units ?? 0)} birim) filo kapasitesini ({number.format(findings.fleet_capacity_units ?? 0)} birim) aşıyor.
         Bu bir plan düzeyi kanıtıdır, tek bir teslimatın atanamama nedeni sayılmaz.
       </p>}
-      {search && <details className="run-summary-search">
+      <details className="run-summary-search">
         <summary>Arama ayrıntıları</summary>
         <dl>
-          {search.engine && <Fact label="Motor">{search.engine}</Fact>}
-          {search.first_solution_strategy && <Fact label="İlk çözüm">{search.first_solution_strategy}</Fact>}
-          {search.local_search_metaheuristic && <Fact label="Yerel arama">{search.local_search_metaheuristic}</Fact>}
-          {search.lns_operators && <Fact label="LNS">{search.lns_operators === "disabled" ? "Kapalı" : search.lns_operators}</Fact>}
-          {search.solution_limit != null && <Fact label="Çözüm limiti">{number.format(search.solution_limit)}</Fact>}
-          {search.time_limit_ms != null && <Fact label="Arama bütçesi">{formatRuntime(search.time_limit_ms)}</Fact>}
-          {search.excluded_before_search && search.excluded_before_search.length > 0 &&
+          <Fact label="Çözücü kodu"><span className="run-id">{result.solver_status}</span></Fact>
+          {search?.engine && <Fact label="Motor">{search.engine}</Fact>}
+          {search?.first_solution_strategy && <Fact label="İlk çözüm">{search.first_solution_strategy}</Fact>}
+          {search?.local_search_metaheuristic && <Fact label="Yerel arama">{search.local_search_metaheuristic}</Fact>}
+          {search?.lns_operators && <Fact label="LNS">{search.lns_operators === "disabled" ? "Kapalı" : search.lns_operators}</Fact>}
+          {search?.solution_limit != null && <Fact label="Çözüm limiti">{number.format(search.solution_limit)}</Fact>}
+          {search?.time_limit_ms != null && <Fact label="Arama bütçesi">{formatRuntime(search.time_limit_ms)}</Fact>}
+          {search?.excluded_before_search && search.excluded_before_search.length > 0 &&
             <Fact label="Arama öncesi elenen">{search.excluded_before_search.length} teslimat</Fact>}
         </dl>
-      </details>}
+      </details>
     </>
   );
 }
 
-/** Short state banner under the run strip for non-fatal result statuses and jobs in progress. */
-export function RunStateNotice({ pending, displayed, onShowUnassigned, onSettings }: {
+/**
+ * One compact status line under the run strip: non-fatal result states and jobs in progress, followed by the
+ * solution / provenance text. On the phone the partial-assignment warning and the source text fold into
+ * "Çalışma ayrıntısı"; jobs in progress and failures stay visible.
+ */
+export function RunStateNotice({ pending, displayed, source, onShowUnassigned, onSettings }: {
   pending?: RunRecord;
   displayed: RunRecord | null;
+  /** Solution quality, validation and road-network provenance of the displayed run. */
+  source?: ReactNode;
   onShowUnassigned: () => void;
   onSettings: () => void;
 }) {
   const result = displayed?.result;
   let tone: "info" | "warning" | null = null;
   let body: ReactNode = null;
+  let fold = false;
   if (pending) {
     tone = "info";
     body = <>
@@ -187,9 +213,11 @@ export function RunStateNotice({ pending, displayed, onShowUnassigned, onSetting
     const assigned = `${number.format(result.assigned_ids.length)}/${number.format(result.requested_ids.length)}`;
     if (result.status === "partial") {
       tone = "warning";
-      body = <><strong>Kısmi atama · {assigned} teslimat atandı</strong>
-        <span>{number.format(result.unassigned.length)} teslimat atanamadı. Nedenleri Atanamayanlar kuyruğunda.</span>
-        {result.unassigned.length > 0 && <button className="small-action" type="button" onClick={onShowUnassigned}>{result.unassigned.length} atanamayan teslimatı listede aç</button>}</>;
+      fold = true;
+      body = <><strong>Kısmi atama</strong>
+        <span>{assigned} teslimat atandı, {number.format(result.unassigned.length)} atanamayan teslimat</span>
+        {result.unassigned.length > 0 && <button className="small-action" type="button" aria-label={`${result.unassigned.length} atanamayan teslimatı listede aç`}
+          onClick={onShowUnassigned}>Listede aç</button>}</>;
     } else if (result.status === "infeasible" || result.status === "no_solution") {
       tone = "warning";
       body = <><strong>{resultStatusNames[result.status]}</strong>
@@ -200,9 +228,14 @@ export function RunStateNotice({ pending, displayed, onShowUnassigned, onSetting
       body = <><strong>Çözüm süresi doldu · {assigned} teslimat atandı</strong>
         <span>Arama süre sınırında durdu ({number.format(result.time_limit_seconds ?? displayed.request.time_limit_seconds)} sn). Sınırı artırıp yeniden deneyin.</span>
         <button className="small-action" type="button" onClick={onSettings}>Optimizasyon ayarları</button></>;
+    } else {
+      fold = true;
     }
   }
-  return <div className="run-state" data-tone={tone ?? undefined} hidden={!tone}>{body}</div>;
+  return <div className="run-state" data-tone={tone ?? undefined} data-fold={fold || (!tone && Boolean(source)) || undefined} hidden={!tone && !source}>
+    {body}
+    {source && <span className="run-state-source">{source}</span>}
+  </div>;
 }
 
 /** Content of the failure alert: code-specific message, next step and recovery actions. */

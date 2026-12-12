@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
-import { ApiError, clock, request } from "./planning-api";
+import { ApiError, clock, decimalText, formatCoordinates, request } from "./planning-api";
 import type { Delivery, Depot, ResourceKind, Vehicle, Workspace } from "./planning-api";
 import "./dialogs.css";
 
@@ -89,6 +89,11 @@ function parseDecimal(value: string) {
   return /^-?\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/i.test(trimmed) ? Number(trimmed.replace(",", ".")) : NaN;
 }
 
+/** Durations are typed in minutes and sent to the API as whole seconds. */
+function minutesText(seconds: number) {
+  return decimalText(Number((seconds / 60).toFixed(3)));
+}
+
 function parseInteger(value: string) {
   const trimmed = value.trim();
   return /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
@@ -98,7 +103,7 @@ type Field = {
   name: string;
   label: string;
   initial: string;
-  type?: "integer" | "decimal" | "time";
+  type?: "integer" | "decimal" | "time" | "minutes";
   min?: number;
   max?: number;
   choices?: Depot[];
@@ -122,7 +127,7 @@ function resourceGroups(kind: ResourceKind, record: Resource | undefined, depots
       { name: "end_depot_id", label: "Bitiş deposu", initial: vehicle?.end_depot_id ?? "", choices: depots },
     ] }, { label: "Kapasite ve vardiya", fields: [
       { name: "capacity_units", label: "Kapasite (birim)", initial: String(vehicle?.capacity_units ?? 1), type: "integer", min: 1, max: 2147483647 },
-      { name: "max_work_seconds", label: "En fazla çalışma (saniye)", initial: String(vehicle?.max_work_seconds ?? 32400), type: "integer", min: 1, max: 86400 },
+      { name: "max_work_seconds", label: "En fazla çalışma (dk)", initial: minutesText(vehicle?.max_work_seconds ?? 32400), type: "minutes", min: 1, max: 1440 },
       { name: "shift_start_seconds", label: "Vardiya başlangıcı", initial: formatTime(vehicle?.shift_start_seconds ?? 28800), type: "time" },
       { name: "shift_end_seconds", label: "Vardiya bitişi", initial: formatTime(vehicle?.shift_end_seconds ?? 61200), type: "time" },
     ] }];
@@ -130,14 +135,14 @@ function resourceGroups(kind: ResourceKind, record: Resource | undefined, depots
 
   const located = record as Depot | Delivery | undefined;
   groups.push({ label: "Konum · WGS84", fields: [
-    { name: "longitude", label: "Boylam", initial: located ? String(located.longitude) : "", type: "decimal", min: -180, max: 180 },
-    { name: "latitude", label: "Enlem", initial: located ? String(located.latitude) : "", type: "decimal", min: -90, max: 90 },
+    { name: "latitude", label: "Enlem", initial: located ? decimalText(located.latitude) : "", type: "decimal", min: -90, max: 90 },
+    { name: "longitude", label: "Boylam", initial: located ? decimalText(located.longitude) : "", type: "decimal", min: -180, max: 180 },
   ] });
   if (kind === "deliveries") {
     const delivery = record as Delivery | undefined;
     groups.push({ label: "Teslimat koşulları", fields: [
       { name: "demand_units", label: "Talep (birim)", initial: String(delivery?.demand_units ?? 1), type: "integer", min: 0, max: 2147483647 },
-      { name: "service_seconds", label: "Hizmet süresi (saniye)", initial: String(delivery?.service_seconds ?? 300), type: "integer", min: 0, max: 86400 },
+      { name: "service_seconds", label: "Hizmet süresi (dk)", initial: minutesText(delivery?.service_seconds ?? 300), type: "minutes", min: 0, max: 1440 },
       { name: "window_start_seconds", label: "Zaman aralığı başlangıcı", initial: formatTime(delivery?.window_start_seconds ?? 28800), type: "time" },
       { name: "window_end_seconds", label: "Zaman aralığı bitişi", initial: formatTime(delivery?.window_end_seconds ?? 64800), type: "time" },
     ] });
@@ -160,6 +165,13 @@ function validateField(field: Field, input: string): { value: number | string; e
   if (field.type === "time") {
     const seconds = parseTime(value);
     return { value: seconds, error: Number.isFinite(seconds) ? undefined : "SS:DD biçiminde 00:00 ile 24:00 arasında bir saat girin." };
+  }
+  if (field.type === "minutes") {
+    const minutes = parseDecimal(value);
+    if (!Number.isFinite(minutes) || minutes < field.min! || minutes > field.max!) {
+      return { value: minutes, error: `${field.min!.toLocaleString("tr-TR")} ile ${field.max!.toLocaleString("tr-TR")} dakika arasında bir değer girin, örneğin 5 veya 4,5.` };
+    }
+    return { value: Math.round(minutes * 60) };
   }
   if (field.type === "integer" || field.type === "decimal") {
     const number = field.type === "integer" ? parseInteger(value) : parseDecimal(value);
@@ -375,10 +387,10 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
   function applyCandidate() {
     if (!candidate?.point) return;
     const [longitude, latitude] = candidate.point;
-    setField("longitude", String(longitude));
-    setField("latitude", String(latitude));
+    setField("latitude", decimalText(latitude));
+    setField("longitude", decimalText(longitude));
     setApplied(true);
-    const control = form.current?.elements.namedItem("longitude");
+    const control = form.current?.elements.namedItem("latitude");
     if (control instanceof HTMLElement) control.focus();
   }
 
@@ -448,7 +460,7 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
                         </select>
                       ) : (
                         <input {...common} readOnly={field.readOnly}
-                          inputMode={field.type === "integer" ? "numeric" : field.type === "decimal" ? "decimal" : undefined}
+                          inputMode={field.type === "integer" ? "numeric" : field.type === "decimal" || field.type === "minutes" ? "decimal" : undefined}
                           placeholder={field.type === "time" ? "SS:DD" : undefined}
                           autoComplete="off" spellCheck={false} />
                       )}
@@ -458,7 +470,9 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
                 })}
               </div>
               {group.fields.some(({ type }) => type === "time") ? <p className="planning-dialog__hint">Saatler Türkiye saatiyle SS:DD biçimindedir. Gün sonu için 24:00 kullanılabilir.</p> : null}
-              {group.label === "Kapasite ve vardiya" ? <p className="planning-dialog__hint">Yakıt tüketimi çalışma ayarlarında filo için girilir.</p> : null}
+              {group.label === "Kapasite ve vardiya" ? <p className="planning-dialog__hint">Çalışma süresi dakika cinsindendir. Yakıt tüketimi çalışma ayarlarında filo için girilir.</p> : null}
+              {group.label === "Teslimat koşulları" ? <p className="planning-dialog__hint">Hizmet süresi dakika cinsindendir, örneğin 5 veya 4,5.</p> : null}
+              {group.label === "Konum · WGS84" ? <p className="planning-dialog__hint">Önce enlem, sonra boylam. Ondalık ayırıcı olarak virgül veya nokta kullanılabilir.</p> : null}
               {group.fields.some(({ name }) => name === "longitude") ? (
                 <div className="planning-dialog__snap">
                   <button type="button" onClick={() => void snap()} disabled={busy}>{operation === "snap" ? "Yol ağı aranıyor…" : "Yol ağında konum ara"}</button>
@@ -466,7 +480,7 @@ export function ResourceDialog({ kind, record, workspace, close, onChanged }: Re
                     {candidate?.status === "unreachable" ? <p>Yakında erişilebilir yol noktası bulunamadı. Girilen konum korundu.</p> : null}
                     {candidate?.point ? (
                       <div className="planning-dialog__note">
-                        <p>Yol ağı adayı. Boylam {candidate.point[0]}, enlem {candidate.point[1]}. {candidate.data_date ? `Yol verisi ${candidate.data_date}.` : ""}</p>
+                        <p>Yol ağı adayı: {formatCoordinates(candidate.point[1], candidate.point[0])}. {candidate.data_date ? `Yol verisi ${candidate.data_date.split("-").reverse().join(".")}.` : ""}</p>
                         <button type="button" onClick={applyCandidate}>Aday konumu kullan</button>
                       </div>
                     ) : null}
@@ -620,7 +634,8 @@ export function ImportDialog({ close, onChanged }: DialogActions) {
     <Modal title="Teslimatları içe aktar" close={close} busy={busy} className="planning-dialog--import">
       <form id={id} className="planning-dialog__content" onSubmit={(event) => void inspect(event)}>
         <OperationError message={error} />
-        <p role="status" className="sr-only">{operation ? OPERATION_STATUS[operation] : ""}</p>
+        {/* Always mounted: operation progress and the chosen file are announced from this one region. */}
+        <p role="status" className="sr-only">{operation ? OPERATION_STATUS[operation] : fileName ? `Dosya seçildi: ${fileName}.` : ""}</p>
         {!result ? (
           <>
             <p>CSV veya WGS84 GeoJSON yükleyin. En fazla 500 satır ve 2 MiB aktarılabilir.</p>
@@ -639,7 +654,7 @@ export function ImportDialog({ close, onChanged }: DialogActions) {
                 <label htmlFor={`${id}-file`}>Teslimat dosyası</label>
                 <div className="planning-dialog__file">
                   <span aria-hidden="true">Dosya seç</span>
-                  <p id={`${id}-filename`} role="status">{operation === "read" ? "Dosya okunuyor…" : fileName || "Dosya seçilmedi"}</p>
+                  <p id={`${id}-filename`}>{operation === "read" ? "Dosya okunuyor…" : fileName || "Dosya seçilmedi"}</p>
                   <input ref={fileInput} id={`${id}-file`} type="file" accept=".csv,.geojson,.json" disabled={busy}
                     aria-describedby={`${id}-filename`} onChange={(event) => {
                       const file = event.currentTarget.files?.[0];

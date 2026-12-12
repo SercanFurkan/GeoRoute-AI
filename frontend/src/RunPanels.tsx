@@ -1,9 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ApiError, clock, type Delivery, type Depot } from "./planning-api";
-import { RunDialog } from "./RunDialog";
 import { appliedObjective, qualityLabel } from "./RunSummary";
-import { countDelta, delta, measureDelta, raw, type Delta } from "./run-format";
+import { RouteSwatch, countDelta, delta, measureDelta, raw, type Delta } from "./run-format";
 import {
   algorithmNames,
   comparisonReasonNames,
@@ -11,18 +10,18 @@ import {
   dateLabel,
   formatDistance,
   formatDuration,
+  formatLitres,
   formatRatio,
   getRunComparison,
-  routeColor,
   routeLoadUtilization,
   routeName,
+  roadSourceName,
   routeWorkUtilization,
   tryFormat,
   type RunComparison,
   type RunRecord,
   type RunRoute,
 } from "./runs-api";
-import "./dialogs.css";
 import "./runs.css";
 
 export { RunConfigDialog } from "./RunConfigDialog";
@@ -124,7 +123,7 @@ function RunIdentity({ label, run, detailed = false }: { label: string; run: Run
       <p>{algorithmNames[run.request.algorithm]} · Revizyon {run.revision}</p>
       <p>Hizmet günü {dateLabel(run.request.service_date)}</p>
       {detailed && <>
-        <p>Yol ağı {source ? `${source.provider.toUpperCase()} / ${source.profile} · ${dateLabel(source.data_date)}` : run.data_date ? dateLabel(run.data_date) : "Veri yok"}</p>
+        <p>Yol ağı {source ? `${roadSourceName(source)} · ${dateLabel(source.data_date)}` : run.data_date ? dateLabel(run.data_date) : "Veri yok"}</p>
         <p>{source?.traffic === "none" ? "Trafik kullanılmadı" : "Trafik yöntemi belirtilmedi"}</p>
         <p className="run-id">{run.id}</p>
       </>}
@@ -132,31 +131,32 @@ function RunIdentity({ label, run, detailed = false }: { label: string; run: Run
   );
 }
 
-export function ComparisonDialog({ runs, candidate, onPreview, close }: {
+/** "İki çalışma" tab of the comparison dialog: one candidate against a chosen baseline from the plan's completed runs. */
+export function RunPairComparison({ runs, candidate, onPreview }: {
   runs: readonly RunRecord[];
-  candidate: RunRecord;
+  candidate: RunRecord | null;
   onPreview: (run: RunRecord) => void;
-  close: () => void;
 }) {
   const baselineLabelId = useId();
-  const baselines = runs.filter((run) => run.id !== candidate.id && run.status === "completed");
+  const baselines = runs.filter((run) => run.id !== candidate?.id && run.status === "completed");
   const [baselineId, setBaselineId] = useState<string>();
   const baseline = baselines.find((run) => run.id === baselineId) ?? baselines[0];
   const baselineKey = baseline?.id;
+  const candidateId = candidate?.id;
   const [retry, setRetry] = useState(0);
-  const pair = `${candidate.id}/${baselineKey ?? ""}/${retry}`;
+  const pair = `${candidate?.id ?? ""}/${baselineKey ?? ""}/${retry}`;
   const [response, setResponse] = useState<{ pair: string; data?: RunComparison; error?: string }>();
   const [previewId, setPreviewId] = useState<string>();
   const activeResponse = response?.pair === pair ? response : undefined;
   const comparison = activeResponse?.data;
   const baselineRun = comparison?.baseline ?? baseline;
-  const candidateRun = comparison?.candidate ?? candidate;
+  const candidateRun = comparison?.candidate ?? candidate ?? undefined;
 
   useEffect(() => {
-    if (!baselineKey) return;
+    if (!baselineKey || !candidateId) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
-    void getRunComparison(candidate.id, baselineKey, signal).then(
+    void getRunComparison(candidateId, baselineKey, signal).then(
       (data) => { if (!controller.signal.aborted) setResponse({ pair, data }); },
       (error: unknown) => {
         if (!controller.signal.aborted) {
@@ -168,7 +168,7 @@ export function ComparisonDialog({ runs, candidate, onPreview, close }: {
       },
     );
     return () => controller.abort();
-  }, [baselineKey, candidate.id, pair]);
+  }, [baselineKey, candidateId, pair]);
 
   function preview(run: RunRecord) {
     setPreviewId(run.id);
@@ -176,62 +176,57 @@ export function ComparisonDialog({ runs, candidate, onPreview, close }: {
   }
 
   return (
-    <RunDialog title="Çalışmaları karşılaştır" size="wide" close={close}>
-      <div className="planning-dialog__content">
-        {/* Live regions stay mounted so later text changes are announced. */}
-        <p role="status" className="run-live-region">{baselineRun && !activeResponse ? "Karşılaştırma yükleniyor…" : null}</p>
-        <div className="run-comparison-error">
-          <p role="alert" className="planning-dialog__error run-live-region">{activeResponse?.error ?? null}</p>
-          {activeResponse?.error && <button type="button" onClick={() => setRetry((previous) => previous + 1)}>Yeniden dene</button>}
-        </div>
-        {baselineRun ? (
-          <>
-            <div className="planning-dialog__field">
-              <label htmlFor={baselineLabelId}>Temel çalışma</label>
-              <select id={baselineLabelId} value={baselineRun.id} onChange={(event) => setBaselineId(event.currentTarget.value)}>
-                {baselines.map((run) => <option value={run.id} key={run.id}>{runTitle(run)}</option>)}
-              </select>
-            </div>
-            <div className="run-identity-grid">
-              <RunIdentity label="Temel" run={baselineRun} />
-              <RunIdentity label="Aday" run={candidateRun} />
-            </div>
-            <p className="planning-dialog__hint">Hizmet günü Europe/Istanbul saat dilimindedir.</p>
-            {comparison && !comparison.comparable && <p className="planning-dialog__note">
-              Ölçü farkı gösterilemiyor. {(comparison.reason && comparisonReasonNames[comparison.reason]) || "Eşdeğerlik doğrulanamadı."}
-            </p>}
-            <ComparisonValues baseline={baselineRun} candidate={candidateRun} comparison={comparison} />
-            {comparison?.comparable && <p className="planning-dialog__hint">
-              Fark, aday ölçüden temel ölçü çıkarılarak gösterilir.
-              {(comparison.distance_delta_percent == null || comparison.duration_delta_percent == null) && " Temel ölçü sıfır olduğunda yüzdelik fark gösterilmez."}
-              {" "}Maliyet farkı tahmindir: ölçülmüş tüketime değil, planlanan yol mesafesine ve aynı yakıt varsayımına dayanır.
-            </p>}
-            {comparison && (
-              <dl className="run-assignment-changes">
-                <dt>Atamaya eklenen teslimatlar</dt>
-                <dd>{comparison.added_assigned_ids.length ? comparison.added_assigned_ids.join(", ") : "Yok"}</dd>
-                <dt>Atamadan çıkarılan teslimatlar</dt>
-                <dd>{comparison.removed_assigned_ids.length ? comparison.removed_assigned_ids.join(", ") : "Yok"}</dd>
-              </dl>
-            )}
-            <details className="run-metadata">
-              <summary>Çalışma künyesi</summary>
-              <div className="run-identity-grid">
-                <RunIdentity label="Temel" run={baselineRun} detailed />
-                <RunIdentity label="Aday" run={candidateRun} detailed />
-              </div>
-            </details>
-          </>
-        ) : <p>Karşılaştırmak için başka bir tamamlanmış çalışma gerekiyor.</p>}
+    <div className="run-pair-body">
+      {/* Live regions stay mounted so later text changes are announced. */}
+      <p role="status" className="run-live-region">{baselineRun && !activeResponse ? "Karşılaştırma yükleniyor…" : null}</p>
+      <div className="run-comparison-error">
+        <p role="alert" className="planning-dialog__error run-live-region">{activeResponse?.error ?? null}</p>
+        {activeResponse?.error && <button type="button" onClick={() => setRetry((previous) => previous + 1)}>Yeniden dene</button>}
       </div>
-      <footer className="planning-dialog__footer run-dialog-footer">
-        {baselineRun && <div className="run-preview-actions" role="group" aria-label="Harita görünümü">
-          <button type="button" aria-pressed={previewId === baselineRun.id} onClick={() => preview(baselineRun)}>Temeli haritada göster</button>
-          <button type="button" aria-pressed={previewId === candidateRun.id} onClick={() => preview(candidateRun)}>Adayı haritada göster</button>
-        </div>}
-        <button type="button" onClick={close}>Kapat</button>
-      </footer>
-    </RunDialog>
+      {baselineRun && candidateRun ? (
+        <>
+          <div className="planning-dialog__field">
+            <label htmlFor={baselineLabelId}>Temel çalışma</label>
+            <select id={baselineLabelId} value={baselineRun.id} onChange={(event) => setBaselineId(event.currentTarget.value)}>
+              {baselines.map((run) => <option value={run.id} key={run.id}>{runTitle(run)}</option>)}
+            </select>
+          </div>
+          <div className="run-identity-grid">
+            <RunIdentity label="Temel" run={baselineRun} />
+            <RunIdentity label="Aday" run={candidateRun} />
+          </div>
+          <p className="planning-dialog__hint">Hizmet günü Europe/Istanbul saat dilimindedir.</p>
+          {comparison && !comparison.comparable && <p className="planning-dialog__note">
+            Ölçü farkı gösterilemiyor. {(comparison.reason && comparisonReasonNames[comparison.reason]) || "Eşdeğerlik doğrulanamadı."}
+          </p>}
+          <ComparisonValues baseline={baselineRun} candidate={candidateRun} comparison={comparison} />
+          {comparison?.comparable && <p className="planning-dialog__hint">
+            Fark, aday ölçüden temel ölçü çıkarılarak gösterilir.
+            {(comparison.distance_delta_percent == null || comparison.duration_delta_percent == null) && " Temel ölçü sıfır olduğunda yüzdelik fark gösterilmez."}
+            {" "}Maliyet farkı tahmindir: ölçülmüş tüketime değil, planlanan yol mesafesine ve aynı yakıt varsayımına dayanır.
+          </p>}
+          {comparison && (
+            <dl className="run-assignment-changes">
+              <dt>Atamaya eklenen teslimatlar</dt>
+              <dd>{comparison.added_assigned_ids.length ? comparison.added_assigned_ids.join(", ") : "Yok"}</dd>
+              <dt>Atamadan çıkarılan teslimatlar</dt>
+              <dd>{comparison.removed_assigned_ids.length ? comparison.removed_assigned_ids.join(", ") : "Yok"}</dd>
+            </dl>
+          )}
+          <details className="run-metadata">
+            <summary>Çalışma künyesi</summary>
+            <div className="run-identity-grid">
+              <RunIdentity label="Temel" run={baselineRun} detailed />
+              <RunIdentity label="Aday" run={candidateRun} detailed />
+            </div>
+          </details>
+          <div className="run-preview-actions" role="group" aria-label="Harita görünümü">
+            <button type="button" aria-pressed={previewId === baselineRun.id} onClick={() => preview(baselineRun)}>Temeli haritada göster</button>
+            <button type="button" aria-pressed={previewId === candidateRun.id} onClick={() => preview(candidateRun)}>Adayı haritada göster</button>
+          </div>
+        </>
+      ) : <p className="planning-dialog__note">Bu sekme iki tamamlanmış çalışmayı karşılaştırır. Seçili çalışmadan başka bir tamamlanmış çalışma gerekiyor.</p>}
+    </div>
   );
 }
 
@@ -243,7 +238,7 @@ function Meter({ ratio }: { ratio: number | null }) {
   return <span className="run-meter" aria-hidden="true"><i style={{ width: `${Math.min(Math.max(ratio, 0), 1) * 100}%` }} /></span>;
 }
 
-export function RouteInspector({ route, index, deliveries, depots = [], dataDate, assistant, onStop, onFit, close }: {
+export function RouteInspector({ route, index, deliveries, depots = [], dataDate, assistant, highlightStopId, onStop, onFit, close }: {
   route: RunRoute;
   index: number;
   deliveries: readonly Pick<Delivery, "id" | "name" | "source">[];
@@ -251,6 +246,8 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
   dataDate?: string | null;
   /** Assistant button and inline panel, supplied by the workspace. */
   assistant?: ReactNode;
+  /** Stop that opened this inspector ("Rotada göster"): marked, scrolled into view and focused. */
+  highlightStopId?: string | null;
   onStop: (deliveryId: string) => void;
   /** Fits the map to this route. */
   onFit?: () => void;
@@ -258,29 +255,35 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const hintId = useId();
+  const desktop = () => window.matchMedia("(width >= 64rem)").matches;
   useLayoutEffect(() => {
-    if (window.matchMedia("(width >= 64rem)").matches) heading.current?.focus();
-  }, [route.vehicle_id]);
+    const stop = highlightStopId ? document.querySelector<HTMLElement>(`.run-stop-list [data-stop-id="${CSS.escape(highlightStopId)}"]`) : null;
+    if (stop) {
+      stop.scrollIntoView({ block: "center" });
+      if (desktop()) stop.focus({ preventScroll: true });
+    } else if (desktop()) heading.current?.focus();
+  }, [route.vehicle_id, highlightStopId]);
   const deliveryById = new Map(deliveries.map((delivery) => [delivery.id, delivery]));
   const depotLabel = (id: string) => {
     const depot = depots.find((entry) => entry.id === id);
-    return depot ? <>{depot.name}<br /><span className="run-id">{id}</span></> : <span className="run-id">{id}</span>;
+    return depot ? <>{depot.name} <span className="run-id">{id}</span></> : <span className="run-id">{id}</span>;
   };
   const loadRatio = routeLoadUtilization(route);
   const workRatio = routeWorkUtilization(route);
   const hasSchedule = route.departure_seconds != null && route.return_seconds != null;
+  const sameDepot = route.start_depot_id === route.end_depot_id;
 
+  // Two-column compact grid: the ordered stops start within the first screen of the inspector.
   const metrics: [string, ReactNode][] = [
     ...(hasSchedule ? [["Çıkış / dönüş", `${stopTime(route.departure_seconds!)} → ${stopTime(route.return_seconds!)}`] as [string, ReactNode]] : []),
     ["Plan mesafesi", formatDistance(route.distance_m)],
     ["Sürüş süresi", formatDuration(route.travel_seconds)],
     ["Hizmet süresi", formatDuration(route.service_seconds)],
     ["Bekleme süresi", route.waiting_seconds == null ? "Veri yok" : formatDuration(route.waiting_seconds)],
-    ["Toplam plan süresi", route.work_limit_seconds ?
-      `${formatDuration(route.duration_seconds)} / ${formatDuration(route.work_limit_seconds)} sınır` : formatDuration(route.duration_seconds)],
-    ["Çalışma kullanımı", <><span>{formatRatio(workRatio)}</span><Meter ratio={workRatio} /></>],
+    ["Toplam plan süresi", formatDuration(route.duration_seconds)],
+    ["Çalışma kullanımı", <><span>{formatRatio(workRatio)}{route.work_limit_seconds ? ` · sınır ${formatDuration(route.work_limit_seconds)}` : ""}</span><Meter ratio={workRatio} /></>],
     ["Yük / kapasite", <><span>{raw(route.load_units)} / {raw(route.capacity_units)} birim · {formatRatio(loadRatio)}</span><Meter ratio={loadRatio} /></>],
-    ["Yakıt (Tahmini)", route.fuel_litres == null ? "Veri yok" : raw(route.fuel_litres, "L")],
+    ["Yakıt (Tahmini)", formatLitres(route.fuel_litres)],
     ["Yakıt maliyeti (Tahmini)", route.fuel_cost_try == null ? "Veri yok" : tryFormat.format(route.fuel_cost_try)],
   ];
 
@@ -292,15 +295,17 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
       </header>
       <div className="inspector-body run-route-body">
         <div className="run-route-context">
-          <span className="run-route-stroke" style={{ backgroundColor: routeColor(index) }} aria-hidden="true" />
+          <RouteSwatch index={index} />
           <strong>Araç <span className="run-id">{route.vehicle_id}</span></strong>
           {onFit && <button className="small-action run-route-fit" type="button" disabled={!route.geometry}
             aria-describedby={hintId} onClick={onFit}>Rotaya sığdır</button>}
         </div>
         {assistant}
         <dl className="run-route-metrics">
-          <div><dt>Başlangıç deposu</dt><dd>{depotLabel(route.start_depot_id)}</dd></div>
-          <div><dt>Bitiş deposu</dt><dd>{depotLabel(route.end_depot_id)}</dd></div>
+          {sameDepot ? <div className="run-route-wide"><dt>Başlangıç ve bitiş deposu</dt><dd>{depotLabel(route.start_depot_id)}</dd></div> : <>
+            <div className="run-route-wide"><dt>Başlangıç deposu</dt><dd>{depotLabel(route.start_depot_id)}</dd></div>
+            <div className="run-route-wide"><dt>Bitiş deposu</dt><dd>{depotLabel(route.end_depot_id)}</dd></div>
+          </>}
           {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
         <p className="planning-dialog__hint" id={hintId}>
@@ -310,14 +315,15 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
           {" "}Trafik kullanılmadı. Yakıt ölçülmemiş bir tahmindir.
         </p>
         <section className="run-stop-list" aria-label="Sıralı duraklar">
-          <h3>Durak sırası</h3>
-          <p className="planning-dialog__hint">Saat dilimi Europe/Istanbul</p>
+          <h3>Durak sırası <span className="planning-dialog__hint">Saat dilimi Europe/Istanbul</span></h3>
           <ol>
             {route.stops.map((stop) => {
               const delivery = deliveryById.get(stop.delivery_id);
+              const current = stop.delivery_id === highlightStopId;
               return (
-                <li key={stop.delivery_id}>
-                  {delivery ? <button className="small-action" type="button" data-stop-id={stop.delivery_id} onClick={() => onStop(stop.delivery_id)}>
+                <li key={stop.delivery_id} data-current={current || undefined}>
+                  {delivery ? <button className="small-action" type="button" data-stop-id={stop.delivery_id} aria-current={current ? "true" : undefined}
+                    onClick={() => onStop(stop.delivery_id)}>
                     {delivery.name}{!delivery.name.includes(stop.delivery_id) && <> <span className="run-id">{stop.delivery_id}</span></>}
                     {delivery.source === "synthetic" && <span className="planning-dialog__hint"> Örnek veri</span>}
                   </button> : <strong className="run-id">{stop.delivery_id}</strong>}

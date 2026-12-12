@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { benchmarkRows, benchmarkSource, type BenchmarkRow } from "./benchmark-data";
 import { ApiError, number } from "./planning-api";
-import { RunDialog } from "./RunDialog";
 import { appliedObjective, qualityLabel } from "./RunSummary";
 import { delta, measureDelta, raw, type Delta } from "./run-format";
 import {
@@ -56,7 +55,8 @@ function costCell(run: RunRecord, comparison: RunComparison | undefined, isBasel
   return <>{head}<span className="run-cell-note">{(reason && (costSavingsReasonNames[reason] ?? comparisonReasonNames[reason as keyof typeof comparisonReasonNames])) || "Maliyet farkı hesaplanamadı."}</span></>;
 }
 
-export function AlgorithmComparisonDialog({ runs, revision, config, canRun, submitting, batch, pending, error, onRunAll, onSettings, close }: {
+/** "Algoritmalar" tab of the comparison dialog. */
+export function AlgorithmComparison({ runs, revision, config, canRun, submitting, batch, pending, error, onRunAll, onSettings }: {
   runs: readonly RunRecord[];
   revision: number;
   config: RunConfig;
@@ -67,7 +67,6 @@ export function AlgorithmComparisonDialog({ runs, revision, config, canRun, subm
   error: string;
   onRunAll: () => void;
   onSettings: () => void;
-  close: () => void;
 }) {
   const tabId = useId();
   const baselineId = useId();
@@ -138,12 +137,14 @@ export function AlgorithmComparisonDialog({ runs, revision, config, canRun, subm
   }
 
   return (
-    <RunDialog title="Algoritma karşılaştırması" size="xl" close={close}>
-      <div className="planning-dialog__content run-algorithms-body">
-        <div className="run-compare-tabs" role="group" aria-label="Karşılaştırma kaynağı">
+      <div className="run-algorithms-body">
+        <div className="run-compare-tabs run-compare-subtabs" role="group" aria-label="Karşılaştırma kaynağı">
           <button type="button" aria-pressed={tab === "runs"} onClick={() => setTab("runs")}>Bu planın çalışmaları</button>
           <button type="button" aria-pressed={tab === "recorded"} onClick={() => setTab("recorded")}>Kayıtlı ölçüm</button>
         </div>
+        {/* Live regions stay mounted on every tab so later text changes are announced. */}
+        <p role="status" className="run-live-region run-bundle__status">{status || null}</p>
+        <p role="alert" className="planning-dialog__error run-live-region">{error || null}</p>
         {tab === "runs" ? <>
           <p className="planning-dialog__hint">
             Revizyon {revision} · Hizmet günü {dateLabel(config.service_date)} (Europe/Istanbul). Her yöntem için bu revizyonun ve günün en son tamamlanan çalışması gösterilir.
@@ -165,8 +166,6 @@ export function AlgorithmComparisonDialog({ runs, revision, config, canRun, subm
               <button className="secondary-action" type="button" onClick={onSettings}>Optimizasyon ayarları</button>
             </div>
           </div>
-          <p role="status" className="run-live-region run-bundle__status">{status || null}</p>
-          <p role="alert" className="planning-dialog__error run-live-region">{error || null}</p>
           {present.length === 0 ? <p className="planning-dialog__note">Bu revizyon ve hizmet günü için tamamlanmış çalışma yok. Üç yöntemi çalıştırın.</p> : <>
             <div className="planning-dialog__field run-baseline">
               <label htmlFor={baselineId}>Temel yöntem</label>
@@ -203,10 +202,6 @@ export function AlgorithmComparisonDialog({ runs, revision, config, canRun, subm
           </>}
         </> : <RecordedBenchmark />}
       </div>
-      <footer className="planning-dialog__footer">
-        <button type="button" onClick={close}>Kapat</button>
-      </footer>
-    </RunDialog>
   );
 }
 
@@ -220,7 +215,7 @@ function RecordedBenchmark() {
     <section className="run-recorded" aria-labelledby="run-recorded-title">
       <h3 id="run-recorded-title">Kayıtlı ölçüm <span className="run-estimate-tag">Salt okunur</span></h3>
       <p className="planning-dialog__note">
-        Bu tablo canlı çalışma değildir. Phase 3 ölçüm kaydından ({benchmarkSource.file}, {benchmarkSource.capturedAt}) alınmıştır ve bu plandaki çalışmalarla karıştırılmaz.
+        Bu tablo canlı çalışma değildir. Phase 3 ölçüm raporundan ({benchmarkSource.capturedAt}) alınmıştır ve bu plandaki çalışmalarla karıştırılmaz.
       </p>
       <dl className="run-recorded-facts">
         <div className="run-fact"><dt>Veri</dt><dd>{benchmarkSource.dataset}</dd></div>

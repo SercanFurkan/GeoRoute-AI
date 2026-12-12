@@ -19,10 +19,9 @@ const demoURL = process.env.GEOROUTE_LIVE_DEMO_URL;
 const qaURL = process.env.GEOROUTE_LIVE_BASE_URL;
 
 type Region = { vehicle_id: string };
-const hhmm = (seconds: number) => {
-  const base = `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}`;
-  return seconds % 60 ? `${base}:${String(seconds % 60).padStart(2, "0")}` : base;
-};
+// Planned stop times are shown to the minute (seconds are floored), as in the route inspector.
+const hhmm = (seconds: number) =>
+  `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}`;
 
 async function mapReady(page: Page) {
   await expect(page.locator(".planning-map-canvas")).toHaveAttribute("data-map-ready", "true", { timeout: 30_000 });
@@ -181,7 +180,7 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
     await test.step("6. Çalışma özeti: quality, validation, estimated fuel", async () => {
       const toggle = page.getByRole("button", { name: "Çalışma özeti", exact: true });
       if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-      const summary = page.getByRole("region", { name: "Çalışma özeti" });
+      const summary = page.getByRole("complementary", { name: "Çalışma özeti" });
       expect(result.solution_quality).toBe("feasible");
       await expect(summary).toContainText("Uygun çözüm");
       await expect(summary).toContainText("optimum kanıtı yok");
@@ -189,7 +188,10 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       await expect(summary.getByRole("heading", { name: /Yakıt/ }).getByText("Tahmini")).toBeVisible();
       await expect(summary).toContainText("12 L/100 km · 45 TL/L");
       await expect(summary).toContainText("Ölçülmedi");
-      await expect(summary.getByText(/₺\s?\d|\d\s?₺|TRY/).first()).toBeVisible();
+      await expect(summary.getByText(/\d\s?TL/).first()).toBeVisible();
+      await expect(summary).not.toContainText(/₺|TRY/);
+      await expect(summary).toContainText("Çözücü durumu");
+      await expect(summary).not.toContainText("OSRM / driving");
       await expect(summary).toContainText(`${result.assigned_ids.length}/${result.requested_ids.length}`);
       await expect(summary).toContainText("En kısa mesafe");
       await expect(summary).toContainText("Trafik");
@@ -197,6 +199,9 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
     });
 
     await test.step("7. Vehicle utilization in the route inspector and the Araçlar table", async () => {
+      // The summary and the route inspector share one side slot: choosing a route replaces the summary.
+      await queueTabs.getByRole("button", { name: "Rotalar", exact: true }).click();
+      await page.getByRole("button", { name: /^Rota 01/ }).click();
       const inspector = page.getByRole("complementary", { name: "Rota ayrıntısı" });
       await expect(inspector).toContainText("Çalışma kullanımı");
       const usedVehicle = result.routes[0].vehicle_id;
@@ -209,10 +214,10 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       await mapReady(page);
     });
 
-    await test.step("8. Atanamayanlar queue shows reasons, or the empty explanation", async () => {
-      await queueTabs.getByRole("button", { name: /^Atanamayanlar/ }).click();
+    await test.step("8. Atanamayan teslimatlar queue shows reasons, or the empty explanation", async () => {
+      await queueTabs.getByRole("button", { name: /^Atanamayan teslimatlar/ }).click();
       if (result.unassigned.length === 0) {
-        await expect(page.getByText("Bu çalışmada atanmayan teslimat yok.")).toBeVisible();
+        await expect(page.getByText("Bu çalışmada atanamayan teslimat yok.")).toBeVisible();
         return;
       }
       const list = page.getByRole("list", { name: "Atanamayan teslimat listesi" });
@@ -232,9 +237,10 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       }
     });
 
-    await test.step("9-10. Algoritma karşılaştırması, Üç yöntemi çalıştır, wait for completion", async () => {
-      await page.getByRole("button", { name: "Algoritma karşılaştırması" }).click();
-      await expect(dialog.getByRole("heading", { name: "Algoritma karşılaştırması" })).toBeVisible();
+    await test.step("9-10. Karşılaştır, Üç yöntemi çalıştır, wait for completion", async () => {
+      await expect(page.getByRole("button", { name: "Algoritma karşılaştırması" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Karşılaştır", exact: true }).click();
+      await expect(dialog.getByRole("heading", { name: "Karşılaştır" })).toBeVisible();
       await dialog.getByRole("button", { name: "Üç yöntemi çalıştır" }).click();
       await expect(dialog.getByRole("status").filter({ hasText: /\S/ }).first()).toBeVisible();
       await expect.poll(() => bundle.length, { timeout: 30_000 }).toBe(3);
@@ -520,7 +526,7 @@ test.describe("LIVE integration · QA stack (mutating, disposable data)", () => 
       await expect(page.getByText("Rota: Yol ağı", { exact: true })).toBeVisible();
       await inspector.getByRole("button", { name: new RegExp(deliveryId) }).click();
       await expect(camera).toContainText("Merkez 39,92° K, 32,88° D");
-      await page.getByRole("group", { name: "Plan kuyruğu" }).getByRole("button", { name: /^Atanamayanlar/ }).click();
+      await page.getByRole("group", { name: "Plan kuyruğu" }).getByRole("button", { name: /^Atanamayan teslimatlar/ }).click();
       await page.getByRole("button", { name: new RegExp(exceptionName) }).click();
       await expect(page.getByRole("complementary", { name: "Seçim ayrıntısı" })).toContainText("Atanamadı · Uygun araç kapasitesi yok");
       return record;
@@ -537,6 +543,7 @@ test.describe("LIVE integration · QA stack (mutating, disposable data)", () => 
       expect(second.request).toMatchObject({ fuel_l_per_100_km: 8.5, fuel_price_try_per_l: 50 });
       expect(second.result?.routes[0]?.fuel_cost_try).toBeGreaterThan(0);
       await page.getByRole("button", { name: "Karşılaştır", exact: true }).click();
+      await dialog.getByRole("group", { name: "Karşılaştırma türü" }).getByRole("button", { name: "İki çalışma" }).click();
       await dialog.getByLabel("Temel çalışma").selectOption(first.id);
       const comparison = await (await request.get(`/api/v1/runs/${second.id}/comparison?baseline_id=${first.id}`)).json() as RunComparison;
       expect(comparison).toMatchObject({ comparable: true, distance_delta_m: 0, duration_delta_seconds: 0 });

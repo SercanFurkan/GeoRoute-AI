@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { routeColor, routeDash } from "./runs-api";
 
 const metricFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 3 });
 const percentFormat = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 2 });
@@ -29,4 +30,15 @@ export function measureDelta(candidate: number | null | undefined, baseline: num
   if (candidate == null || baseline == null) return { value: null, format };
   const value = candidate - baseline;
   return { value, percent: baseline === 0 ? null : value / baseline * 100, format };
+}
+
+/** Route line sample: the slot's colour and dash pattern, as drawn on the map. Decorative, the route name is always next to it. */
+export function RouteSwatch({ index }: { index: number }) {
+  const dash = routeDash(index);
+  return (
+    <svg className="route-swatch" viewBox="0 0 28 6" width="28" height="6" aria-hidden="true" focusable="false">
+      <line x1="0" y1="3" x2="28" y2="3" stroke={routeColor(index)} strokeWidth="3"
+        strokeDasharray={dash.length ? dash.map((part) => part * 3).join(" ") : undefined} strokeLinecap={dash.length ? "butt" : "round"} />
+    </svg>
+  );
 }

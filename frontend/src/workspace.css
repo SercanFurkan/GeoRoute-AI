@@ -59,9 +59,7 @@
 .detail-fields dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .inspector-actions { margin-top: .875rem; }
 .view-switch { display: none; }
-@media (width >= 64rem) {
-  .planning-map .map-surface { min-height: calc(32.5rem + 2px); }
-}
+.scope-bar .scope-revision { order: 9; }
 @media (width < 90rem) {
   .plan-grid[data-inspector=true] { grid-template-columns: minmax(14rem, 18rem) minmax(0,1fr); }
   .plan-grid[data-inspector=true] .queue-panel { visibility: hidden; }
@@ -79,13 +77,13 @@
   .plan-grid[data-view=map] .queue-panel, .plan-grid[data-view=list] .planning-map { display: none; }
   .plan-grid[data-view=list][data-inspector=true] .queue-panel { display: none; }
   .data-queue { max-height: min(32rem, 63dvh); }
-  .view-switch { display: flex; border: 1px solid var(--color-control); background: var(--color-base); border-radius: .375rem; width: max-content; margin-bottom: .625rem; }
+  .view-switch { display: flex; border: 1px solid var(--color-control); background: var(--color-base); border-radius: .375rem; width: max-content; margin-bottom: .375rem; }
   .view-switch button { min-height: 2.75rem; padding-inline: .875rem; color: var(--color-action); font-weight: 600; }
   .view-switch button[aria-pressed=true] { background: var(--workspace-selected); }
   .primary-action, .secondary-action, .small-action { min-height: 2.75rem; }
 }
-.queue-tabs { display: grid; grid-template-columns: 1fr .8fr 1.2fr; padding-inline: .375rem; border-bottom: 1px solid var(--color-divider); }
-.queue-tabs button { min-height: 2.625rem; padding-inline: .25rem; border-bottom: 2px solid transparent; font-weight: 500; font-size: .8125rem; color: var(--color-secondary); cursor: pointer; }
+.queue-tabs { display: grid; grid-template-columns: 1fr .75fr 1.25fr; padding-inline: .375rem; border-bottom: 1px solid var(--color-divider); }
+.queue-tabs button { min-height: 2.625rem; padding: .125rem .25rem; line-height: 1.0625rem; border-bottom: 2px solid transparent; font-weight: 500; font-size: .8125rem; color: var(--color-secondary); cursor: pointer; }
 .queue-tabs button[aria-pressed=true] { border-color: var(--color-action); color: var(--color-action); font-weight: 600; }
 .queue-tabs button:hover { background: var(--color-subtle); }
 .run-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .875rem; border: 1px solid var(--color-divider); background: var(--color-base); padding: .5rem .875rem; margin-bottom: .5rem; }
@@ -95,7 +93,11 @@
 .run-metrics strong { font-weight: 600; color: var(--color-ink); font-variant-numeric: tabular-nums; }
 .run-in-progress { color: var(--color-info); font-weight: 600; }
 .run-source { color: var(--color-secondary); font-size: .75rem; margin: -.125rem 0 .5rem .125rem; }
-.route-sample { display: inline-block; width: .875rem; border-top: .1875rem solid currentColor; margin-right: .375rem; vertical-align: middle; }
+.route-swatch { display: inline-block; flex: none; margin-right: .375rem; vertical-align: middle; }
+.route-chip { display: inline-flex; align-items: center; }
+.route-chip .route-swatch { margin-right: .375rem; }
+.queue-assigned { display: inline-flex; flex-direction: column; align-items: flex-end; gap: .125rem; white-space: nowrap; }
+.queue-assigned .route-swatch { margin-right: 0; }
 .issue-description { margin-bottom: .75rem; padding: .5rem; background: var(--workspace-warning-bg); color: var(--workspace-warning); }
 @media (width >= 64rem) {
   .plan-grid { grid-template-columns: minmax(14rem, 20rem) minmax(0,1fr); }
@@ -127,29 +129,41 @@
   .planning-head { margin-bottom: .5rem; }
   .planning-head p { margin-top: .125rem; font-size: .8125rem; }
   .run-source { margin: 0 0 .375rem .125rem; }
-  .plan-grid { flex: 1; min-height: 37.75rem; grid-template-rows: minmax(0,1fr); }
+  /* The planning workspace always fits the viewport: the map takes what the surrounding rows leave, the side slot scrolls inside. */
+  .plan-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0,1fr); }
   .queue-panel, .plan-inspector { overflow: hidden; }
   .data-queue { min-height: 0; max-height: none; flex: 1; }
-  .plan-inspector { overflow-y: auto; }
-  .planning-map .map-panel { grid-template-rows: auto minmax(calc(32.5rem + 2px), 1fr) auto auto; }
+  .plan-inspector { overflow-y: auto; overscroll-behavior: contain; }
+  .plan-inspector > .panel-heading { position: sticky; top: 0; z-index: 2; background: var(--color-base); }
+  .planning-map { min-height: 0; }
+  .planning-map .map-panel { min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto auto; }
   .scope-revision { margin-left: 0; }
 }
 @media (width < 64rem) {
-  .planning-head { margin-bottom: .5rem; }
+  .planning-head { margin-bottom: .375rem; }
   .planning-context { display: grid; gap: .375rem; }
-  .planning-context .scope-bar { padding-block: .375rem; }
-  .planning-context .run-strip { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .375rem .5rem; }
-  .mobile-run-toggle { display: block; justify-self: start; min-height: 2.75rem; color: var(--color-action); font-weight: 600; }
-  .run-in-progress { justify-self: end; }
-  .run-strip[data-mobile-expanded=false] .run-history, .run-strip[data-mobile-expanded=false] .run-compare { display: none; }
-  .run-history, .run-metrics { grid-column: 1 / -1; }
+  .planning-context .scope-bar { min-height: 2.75rem; }
+  /* One short row: counts and the Çalışma ayrıntısı disclosure. Everything else folds into the disclosure so the map dominates. */
+  .planning-context .scope-bar { padding: .25rem .5rem .25rem .625rem; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; }
+  .scope-counts { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .75rem; min-width: 0; flex: 1 1 auto; }
+  .scope-bar .scope-revision { font-size: .75rem; }
+  .mobile-run-toggle { display: block; margin-left: auto; min-height: 2.75rem; padding-inline: .5rem; color: var(--color-action); font-weight: 600; }
+  .mobile-run-toggle[aria-expanded=true] { background: var(--workspace-selected); }
+  .planning-context[data-mobile-expanded=false] .scope-algorithm, .planning-context[data-mobile-expanded=false] .scope-warning { display: none; }
+  /* The revision is part of the folded detail whenever the disclosure exists, so the scope line stays one row. */
+  .planning-context[data-mobile-expanded=false]:has(.mobile-run-toggle) .scope-revision { display: none; }
+  .planning-context .run-strip { display: grid; grid-template-columns: minmax(0,1fr); gap: .375rem; }
+  .run-strip[data-mobile-expanded=false] { display: none; }
+  .run-in-progress { display: none; }
   .run-strip label { flex-wrap: nowrap; }
   .run-strip select { width: 100%; }
-  .run-strip .run-compare { grid-column: 1; justify-self: start; }
+  .planning-context[data-mobile-expanded=false] .run-state[data-fold=true],
+  .planning-context[data-mobile-expanded=false] .run-state:not([data-fold=true]) .run-state-source { display: none; }
   .product-workspace:has(.plan-grid[data-inspector=true]) > :not(.plan-grid) { display: none; }
 }
 
 .scope-algorithm { color: var(--color-ink); }
+.scope-counts { display: contents; }
 .queue-warning { color: var(--workspace-warning); font-weight: 600; }
 .queue-note { padding: .5rem .75rem; border-top: 1px solid var(--color-divider); color: var(--color-secondary); font-size: .75rem; line-height: 1rem; overflow-wrap: anywhere; }
 .run-date-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin-left: .5rem; padding: .125rem .5rem; border-left: 3px solid var(--workspace-warning); background: var(--workspace-warning-bg); color: var(--workspace-warning); }
@@ -196,9 +210,8 @@
 .run-strip-actions .secondary-action { min-height: 2rem; padding-block: .125rem; }
 .run-summary-toggle[aria-expanded=true] { background: var(--workspace-selected); border-color: var(--color-action); }
 
-.run-summary { display: none; flex: 1 1 100%; background: var(--color-base); border: 1px solid var(--color-divider); padding: .625rem .875rem; }
-@media (width >= 64rem) { .run-summary[data-open=true] { display: block; } }
-@media (width < 64rem) { .planning-context[data-mobile-expanded=true] .run-summary[data-ready=true] { display: block; } }
+/* The summary is rendered inline only inside the expanded phone disclosure; on desktop it is the side-slot panel. */
+.run-summary { display: block; flex: 1 1 100%; background: var(--color-base); border: 1px solid var(--color-divider); padding: .625rem .875rem; }
 .run-summary-title { margin: 0 0 .5rem; font-size: .8125rem; color: var(--color-secondary); }
 .run-summary-title strong { color: var(--color-ink); font-size: .875rem; }
 .run-summary-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr)); gap: .5rem 0; }
@@ -215,7 +228,16 @@
 .run-fact [data-passed=false] { color: var(--color-danger); font-weight: 600; }
 .run-inline-action { min-height: 1.75rem; padding-block: .125rem; }
 
-.run-state { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; padding: .25rem .875rem; margin-bottom: .375rem; border-left: 3px solid; font-size: .8125rem; }
+.run-state { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; padding: .25rem .875rem; margin-bottom: 0; border-left: 3px solid; font-size: .8125rem; line-height: 1.125rem; flex: 1 1 100%; }
+.run-state-source { color: var(--color-secondary); font-size: .75rem; }
+.run-state[data-tone] .run-state-source { color: inherit; }
+.run-state:not([data-tone]) { border-left-color: var(--color-divider); }
+@media (width >= 64rem) {
+  .run-state { flex-wrap: nowrap; }
+  .run-state > span:not(.run-state-source), .run-state > strong { white-space: nowrap; }
+  .run-state-source { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-state-source .run-date-note { white-space: normal; }
+}
 .run-state[hidden] { display: none; }
 .run-state[data-tone=info] { background: #e9f0fc; color: var(--color-info); }
 .run-state[data-tone=warning] { background: var(--workspace-warning-bg); color: var(--workspace-warning); }
@@ -268,3 +290,5 @@
   .planning-actions { width: 100%; gap: .375rem; }
   .planning-actions > .primary-action, .planning-actions > .secondary-action { padding-inline: .5rem; white-space: nowrap; }
 }
+
+.run-summary-panel > .panel-heading h2 { margin: 0; font-size: .9375rem; }

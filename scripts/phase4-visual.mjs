@@ -104,7 +104,7 @@ try {
     await page.getByText("Rota: Yol ağı").waitFor();
     await mapReady(page);
     if (!mobile) await queue(page, "Rotalar");
-    await page.getByRole("button", { name: "Görünüme sığdır" }).click();
+    // No manual "Görünüme sığdır": the camera fits the plan once when the data first arrives.
     await capture(page, `planlama-${size}`);
 
     if (mobile) {
@@ -114,16 +114,32 @@ try {
       await capture(page, `liste-${size}`);
     }
 
-    // Run summary open (Çalışma özeti). On the phone it sits inside the Çalışma ayrıntısı disclosure and has no toggle of its own.
+    // Run summary open (Çalışma özeti). On desktop it is a mode of the side slot (no layout shift); on the phone it sits inside the Çalışma ayrıntısı disclosure.
     const summaryToggle = page.getByRole("button", { name: "Çalışma özeti", exact: true });
     if (mobile) await details.click();
     else if ((await summaryToggle.getAttribute("aria-expanded")) !== "true") await summaryToggle.click();
-    await page.getByRole("region", { name: "Çalışma özeti" }).getByText("Uygun çözüm").waitFor();
+    await page.getByRole(mobile ? "region" : "complementary", { name: "Çalışma özeti" }).getByText("Uygun çözüm").first().waitFor();
     await capture(page, `ozet-${size}`);
     if (mobile) await details.click();
     else await summaryToggle.click();
 
+    // Delivery rows name their route and stop; the delivery inspector shows route chip, stop number and arrival.
+    if (mobile) await page.getByRole("button", { name: "Liste", exact: true }).click();
+    await queue(page, /^Teslimatlar$/);
+    await page.locator(".queue-row", { hasText: /Rota \d+ · \d+\. durak/ }).first().click();
+    await page.getByRole("complementary", { name: "Seçim ayrıntısı" }).getByRole("button", { name: "Rotada göster" }).waitFor();
+    await capture(page, `teslimat-rota-${size}`);
+    if (width === 1440) {
+      await page.getByRole("button", { name: "Rotada göster" }).click();
+      await page.getByRole("complementary", { name: "Rota ayrıntısı" }).locator("li[data-current]").waitFor();
+      await capture(page, `rota-durak-${size}`);
+      await page.getByRole("complementary", { name: "Rota ayrıntısı" }).getByRole("button", { name: "Kapat" }).click();
+    } else {
+      await page.getByRole("complementary", { name: "Seçim ayrıntısı" }).getByRole("button", { name: "Kapat" }).click();
+    }
+
     // Completed route results with the route inspector open.
+    await queue(page, "Rotalar");
     await page.getByRole("button", { name: /Rota 01/ }).first().click();
     await page.getByRole("heading", { name: /Rota 01 ayrıntısı/ }).waitFor();
     if (!mobile) await page.getByRole("button", { name: "Seçili rotaya sığdır" }).click();
@@ -141,7 +157,7 @@ try {
     // At 1280 and 390 the queue and the inspector share one slot, so close the route inspector first.
     const routeInspector = page.getByRole("complementary", { name: "Rota ayrıntısı" });
     if (await routeInspector.count()) await routeInspector.getByRole("button", { name: "Kapat" }).click();
-    await queue(page, /^Atanamayanlar/);
+    await queue(page, /^Atanamayan teslimatlar/);
     const unassigned = page.getByRole("list", { name: "Atanamayan teslimat listesi" }).getByRole("button").first();
     if (await unassigned.count()) {
       await unassigned.click();
@@ -159,14 +175,18 @@ try {
     await capture(page, `ayarlar-${size}`);
     await page.getByRole("dialog").getByRole("button", { name: "Vazgeç" }).click();
 
-    // Algorithm comparison dialog with the three methods.
+    // One Karşılaştır entry: algorithm comparison with the three methods, and the two-run comparison.
     if (mobile) await details.click();
-    await page.getByRole("button", { name: "Algoritma karşılaştırması" }).click();
+    await page.getByRole("button", { name: "Karşılaştır", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("table", { name: /Yöntemlerin en son çalışmaları/ }).waitFor();
     await dialog.getByText(/Fark hesaplandı|Kıyas dışı/).first().waitFor({ timeout: 15000 });
     await capture(page, `karsilastirma-${size}`);
     if (width === 1440) {
+      await dialog.getByRole("group", { name: "Karşılaştırma türü" }).getByRole("button", { name: "İki çalışma" }).click();
+      await dialog.getByLabel("Temel çalışma").waitFor();
+      await capture(page, `karsilastirma-iki-calisma-${size}`);
+      await dialog.getByRole("group", { name: "Karşılaştırma türü" }).getByRole("button", { name: "Algoritmalar" }).click();
       await dialog.getByRole("button", { name: "Kayıtlı ölçüm" }).click();
       await dialog.getByText("Bu tablo canlı çalışma değildir.").waitFor();
       await capture(page, `kayitli-olcum-${size}`);
@@ -198,7 +218,7 @@ try {
       await page.getByRole("button", { name: "Çalışma ayrıntısı" }).click();
       await page.getByRole("button", { name: "Liste", exact: true }).click();
     }
-    await queue(page, /^Atanamayanlar/);
+    await queue(page, /^Atanamayan teslimatlar/);
     await page.locator(".queue-row").first().click();
     await page.getByRole("button", { name: "Asistana sor" }).click();
     await page.getByRole("button", { name: "Bu teslimat neden atanamadı?" }).click();

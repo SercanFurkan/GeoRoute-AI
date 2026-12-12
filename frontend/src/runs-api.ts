@@ -301,7 +301,42 @@ export function formatRatio(ratio: number | null | undefined) {
   return ratio == null || !Number.isFinite(ratio) ? "Veri yok" : percentRatio.format(ratio);
 }
 
-export const tryFormat = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" });
+const moneyNumber = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Currency is always shown as "985,79 TL": the amounts are TRY estimates, so the unit stays the same everywhere. */
+export const tryFormat = { format: (value: number) => `${moneyNumber.format(value)} TL` };
+
+const litreNumber = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** One litre format everywhere: one decimal, tr-TR separator. */
+export function formatLitres(value: number | null | undefined) {
+  return value == null ? "Veri yok" : `${litreNumber.format(value)} L`;
+}
+
+/** Plain-language solver outcome. The raw solver code stays available as a secondary hint (title / detail). */
+export const solverStatusNames: Record<string, string> = {
+  ROUTING_SUCCESS: "Çözüm bulundu",
+  ROUTING_OPTIMAL: "Çözüm bulundu, optimum kanıtlandı",
+  ROUTING_PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED: "Çözüm bulundu, arama süre sınırında durdu",
+  ROUTING_FAIL: "Çözüm bulunamadı",
+  ROUTING_FAIL_TIMEOUT: "Süre doldu, çözüm bulunamadı",
+  ROUTING_INFEASIBLE: "Kısıtlara uygun çözüm yok",
+  ROUTING_INVALID: "Çözücü girdiyi geçersiz buldu",
+  ROUTING_NOT_SOLVED: "Çözücü çalıştırılmadı",
+  HEURISTIC_COMPLETE: "Sezgisel yöntem tüm teslimatları yerleştirdi",
+  HEURISTIC_PARTIAL: "Sezgisel yöntem bazı teslimatları yerleştiremedi",
+};
+
+export function solverStatusName(status: string | null | undefined) {
+  return status ? solverStatusNames[status] ?? "Çözücü durumu tanınmıyor" : "Veri yok";
+}
+
+const profileNames: Record<string, string> = { driving: "sürüş", car: "sürüş", foot: "yürüyüş", bike: "bisiklet" };
+
+/** Road-network provider as a person reads it, for example "Yerel yol ağı (OSRM, sürüş)". */
+export function roadSourceName(source: { provider: string; profile: string } | null | undefined) {
+  if (!source) return null;
+  const provider = source.provider.toLowerCase() === "osrm" ? "Yerel yol ağı (OSRM" : `Yol ağı (${source.provider}`;
+  return `${provider}, ${profileNames[source.profile.toLowerCase()] ?? source.profile})`;
+}
 
 export function routeLoadUtilization(route: RunRoute) {
   return route.load_utilization ?? (route.capacity_units > 0 ? route.load_units / route.capacity_units : null);
@@ -332,6 +367,17 @@ const routeColors = ["#1765A5", "#A74418", "#247044", "#744395", "#A03258", "#74
 
 export function routeColor(index: number) {
   return routeColors[index % routeColors.length];
+}
+
+/**
+ * Line pattern per route slot, in line widths (empty = solid). Colour is never the only route encoding:
+ * the map line, the route list sample and the inspector use the same pattern, next to the route chip.
+ */
+const routeDashes: readonly (readonly number[])[] = [[], [3, 2], [0.7, 2], [5, 2, 0.7, 2], [8, 3], [0.7, 1, 0.7, 1, 5, 2]];
+export const routeSlotCount = routeDashes.length;
+
+export function routeDash(index: number) {
+  return routeDashes[index % routeDashes.length];
 }
 
 export function routeName(index: number) {

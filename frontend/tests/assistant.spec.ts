@@ -58,7 +58,7 @@ test("asks the assistant about an unassigned delivery, shows sources and keeps t
       "T-2", [{ kind: "delivery", id: "T-2", label: "Teslimat T-2" }]) });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: /^Atanamayanlar/ }).click();
+  await page.getByRole("button", { name: /^Atanamayan teslimatlar/ }).click();
   await page.getByRole("button", { name: /Teslimat T-2/ }).click();
 
   const inspector = page.getByRole("complementary", { name: "Seçim ayrıntısı" });
@@ -100,7 +100,7 @@ test("warns when the selection changes while the assistant is open and refreshes
   await page.setViewportSize({ width: 1600, height: 900 });
   await mockApi(page, (route) => route.fulfill({ json: answer("Yanıt.", "T-2", []) }));
   await page.goto("/");
-  await page.getByRole("button", { name: /^Atanamayanlar/ }).click();
+  await page.getByRole("button", { name: /^Atanamayan teslimatlar/ }).click();
   await page.getByRole("button", { name: /Teslimat T-2/ }).click();
   const inspector = page.getByRole("complementary", { name: "Seçim ayrıntısı" });
   await inspector.getByRole("button", { name: "Asistana sor" }).click();
