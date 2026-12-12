@@ -92,3 +92,25 @@ Kritik akışlar: P05 geçti, P08 asistan kısmı geçti, P02 koşullu, P01/P03 
 Döngü sonrası lider düzeltmeleri (yeniden puanlanmadı): 390 seçim özeti haritanın dışına, akışa alındı ve durağı örtmüyor. Asistan metni arayüzle aynı biçimi kullanıyor (aşağı yuvarlanan süre, `16.02.2024`, algoritma adları, "Rota 01 (ANK-V-02)"); canlı yanıt "17 sa 19 dk" ve "Rota 01 (ANK-V-02)" verdi. "Bağlamı güncelle" odağı asistan başlığına taşıyor. Telefon görüntüleri dokunmatik öykünmeyle alınıyor. Backend 90 test, Playwright 11 test ve yalıtılmış `live.spec.ts` geçti.
 
 Kalan ihlaller: genel görünümde R2/R4 rota etiketinin çakışmada düşmesi ve ortak koridorda çip konumu (`MapWorkspace.tsx` etiket katmanı, `icon-allow-overlap`), durak numaralarının rota etiketini örtmesi, asistan ve diyaloglardaki koşullu durum bölgeleri (`AssistantPanel.tsx`, `RunPanels.tsx`, `PlanningDialogs.tsx`), "Çalışma alanına geç" hedefinde `tabindex` eksikliği, gerçek ekran okuyucu (VoiceOver) örneklemesi. Bu maddeler yeniden inceleme gerektirir.
+
+
+## Phase 4 tamamlama · 12 Aralık 2026
+
+Yeni ekranlar (çalışma özeti, optimizasyon ayarları, karşılaştırma, kaynak tabloları, harita katmanları) için bağımsız inceleyici (`code-reviewer`, salt okunur, yalnız GET) her döngüde kanıt klasöründeki tüm görüntüleri açtı ve canlı demo yığınında (5173) Playwright ile 1280/1440/1920, 390 dokunmatik ve 320'de akışları sınadı. Gerçek ekran okuyucu kullanılmadı.
+
+| Kategori | D1 | D2 | D3 |
+| --- | ---: | ---: | ---: |
+| Görsel incelik | 7 | 7 | 8 |
+| Özgünlük | 8 | 8 | 8 |
+| Profesyonel görünüm | 7 | 8 | 8 |
+| Bilgi hiyerarşisi | 7 | 8 | 8 |
+| Harita etkileşimi | 7 | 8 | 8 |
+| Kullanılabilirlik | 7 | 8 | 8 |
+| Tutarlılık | 7 | 8 | 8 |
+| Erişilebilirlik | 7 | 7 | 7 |
+| Duyarlı tasarım | 7 | 7 | 7 |
+| İşlevsel bütünlük | 8 | 8 | 8 |
+
+D1 14 bulgu (1280 harita yüksekliği, özetin haritayı itmesi, haritadan listeye kaydırma, teslimat → rota bağı, ilk sığdırma, telefon durak akışı, odak kaybı, birim/biçim, ham metinler, renksiz rota ayrımı), D2 9 bulgu (390 karşılaştırma taşması, 1280'de 455 px harita, telefonda ekran dışı odak, sıralama simgesi, biçim kalıntıları, hata durumunda etkin eylemler). Hepsi düzeltildi ve D3'te doğrulandı. D3 kalan: R1 telefonda "Çalışma ayrıntısı" açılınca kapsam sayılarının kırılması (WCAG 1.4.10), R2 1280 kaynak sayfası kapsam çubuğu, P2 durak/elmas çakışması, Konum satır kırılması, asistan süre farkı. Kritik akışlar: P02 ve P05 geçti, P03 ve P07 koşullu, P01/P04/P06 kısmi (salt okunur sınır).
+
+**Sonuç: kabul edilmedi** (8/10 kategori 8). Döngü sonrası lider düzeltmeleri, yeniden puanlanmadı: R1 (390/320'de sayılar tek satır, ölçümle doğrulandı), R2 (1232 px), asistan süre biçimi. Kalan: VoiceOver örneklemesi, P2 çakışmalar, canlı QA uçtan uca testinin son koşudaki hatası.
