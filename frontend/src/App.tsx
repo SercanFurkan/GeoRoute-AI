@@ -83,6 +83,12 @@ function RovingList({ label, children }: { label: string; children: ReactNode })
     onKeyDown={move} onFocus={track}>{children}</ul>;
 }
 
+// Plain-language run names: sequence number, method in everyday words, outcome and time. No ids or solver jargon.
+const plainMethod: Record<string, string> = {
+  sequential: "Liste sırasıyla", nearest: "En yakın durak", cvrp: "Yalnız kapasite", vrptw: "Kapasite ve saat aralığı",
+};
+const runClock = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
 export function App() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -257,6 +263,15 @@ export function App() {
   // The summary is a mode of the single side slot on desktop and stays inline inside Çalışma ayrıntısı on the phone.
   const summaryPanelShown = section === "planning" && !phone && summaryOpen && completedRun !== null;
   const inspectorShown = displayingRoute || (inspectorOpen && !!selected) || summaryPanelShown;
+
+  const runNumbers = new Map([...history.runs].reverse().map((item, index) => [item.id, index + 1]));
+  const runOptionLabel = (item: (typeof history.runs)[number]) => {
+    const outcome = item.status === "completed" && item.result ?
+      `${item.result.assigned_ids.length}/${item.result.requested_ids.length} atandı · ${formatDistance(item.result.total_distance_m)}` :
+      runStatusNames[item.status];
+    const latest = item.id === history.runs[0]?.id ? " · en yeni" : "";
+    return `Sonuç ${runNumbers.get(item.id)} · ${plainMethod[item.request.algorithm] ?? algorithmNames[item.request.algorithm]} · ${outcome} · ${runClock.format(new Date(item.created_at))}${latest}`;
+  };
 
   function changeSection(next: Section) {
     setSection(next);
@@ -635,12 +650,14 @@ export function App() {
             onClick={() => setRunDetails((value) => !value)}>Çalışma ayrıntısı</button>}
         </div>
         {showRunStrip && <div className="run-strip" data-mobile-expanded={runDetails}>
-          {history.runs.length > 0 && <label className="run-history"><span>Çalışma</span>
+          {history.runs.length > 0 && <label className="run-history"><span>Rota sonucu</span>
             <select value={run?.id ?? ""} onChange={(event) => selectRun(event.target.value)}>
-              {history.runs.map((item) => <option key={item.id} value={item.id}>
-                {algorithmNames[item.request.algorithm]} · {runDate.format(new Date(item.created_at))} · {item.id.slice(0, 5)}
-                {item.status !== "completed" ? ` · ${runStatusNames[item.status]}` : ""}
-              </option>)}
+              {([["Güncel plan", true], ["Önceki plan sürümleri", false]] as const).map(([group, current]) => {
+                const entries = history.runs.filter((item) => (item.revision === data.revision) === current);
+                return entries.length > 0 && <optgroup key={group} label={group}>
+                  {entries.map((item) => <option key={item.id} value={item.id}>{runOptionLabel(item)}</option>)}
+                </optgroup>;
+              })}
             </select>
           </label>}
           {pending && <span className="run-in-progress">{runStatusNames[pending.status]}…</span>}

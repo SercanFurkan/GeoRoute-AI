@@ -47,7 +47,7 @@ async function runOptimization(page: Page, request: APIRequestContext) {
   const body = JSON.parse(response.request().postData() ?? "{}") as Record<string, unknown>;
   const { id } = await response.json() as RunRecord;
   const record = await pollRun(request, id);
-  await expect(page.getByRole("combobox", { name: "Çalışma", exact: true })).toHaveValue(id);
+  await expect(page.getByRole("combobox", { name: "Rota sonucu", exact: true })).toHaveValue(id);
   await expect(page.getByRole("button", { name: "Rotaları oluştur", exact: true })).toBeEnabled();
   return { record, body };
 }
@@ -274,7 +274,7 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       await page.reload();
       await mapReady(page);
       await expect(page.locator(".scope-algorithm")).toContainText("Sonraki çalışma: Zaman aralıklı (CVRPTW) · 5/5 araç");
-      await expect(page.getByRole("combobox", { name: "Çalışma", exact: true })).toHaveValue(newest);
+      await expect(page.getByRole("combobox", { name: "Rota sonucu", exact: true })).toHaveValue(newest);
       await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
       await expect(dialog.getByRole("radio", { name: /CVRPTW/ })).toBeChecked();
       await expect(dialog.getByLabel("Hedef", { exact: true })).toHaveValue("distance");
@@ -283,10 +283,10 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       await expect(dialog.getByLabel("Yakıt fiyatı (TL/L)")).toHaveValue("45");
       await dialog.getByRole("button", { name: "Vazgeç" }).click();
       // Probe, not an assertion: an explicit pick of an older run is not stored, so it does not survive a reload.
-      const picker = page.getByRole("combobox", { name: "Çalışma", exact: true });
+      const picker = page.getByRole("combobox", { name: "Rota sonucu", exact: true });
       await picker.selectOption(run.id);
       await page.reload();
-      const after = await page.getByRole("combobox", { name: "Çalışma", exact: true }).inputValue();
+      const after = await page.getByRole("combobox", { name: "Rota sonucu", exact: true }).inputValue();
       test.info().annotations.push({ type: "probe", description: `explicit older run ${run.id.slice(0, 8)} after reload -> ${after.slice(0, 8)} (${after === run.id ? "persisted" : "not persisted, newest completed shown"})` });
     });
 
@@ -551,7 +551,7 @@ test.describe("LIVE integration · QA stack (mutating, disposable data)", () => 
       await dialog.getByRole("button", { name: "Temeli haritada göster" }).click();
       await expect(page.getByText(/Harita önizlemesi/)).toBeVisible();
       await page.getByRole("button", { name: "Seçili çalışmaya dön" }).click();
-      await expect(page.getByRole("combobox", { name: "Çalışma", exact: true })).toHaveValue(second.id);
+      await expect(page.getByRole("combobox", { name: "Rota sonucu", exact: true })).toHaveValue(second.id);
     });
 
     await test.step("Inspect a route via the mobile list and show a stop on the map", async () => {
@@ -562,7 +562,7 @@ test.describe("LIVE integration · QA stack (mutating, disposable data)", () => 
       const route = first.result?.routes.find((entry) => entry.stops.some((stop) => stop.delivery_id === deliveryId));
       const runDetails = page.getByRole("button", { name: "Çalışma ayrıntısı" });
       await runDetails.click();
-      await page.getByRole("combobox", { name: "Çalışma", exact: true }).selectOption(first.id);
+      await page.getByRole("combobox", { name: "Rota sonucu", exact: true }).selectOption(first.id);
       await runDetails.click();
       await page.getByRole("button", { name: new RegExp(`Rota .* ${route!.vehicle_id}`) }).click();
       await page.getByRole("complementary", { name: "Rota ayrıntısı" }).getByRole("button", { name: new RegExp(deliveryId) }).click();
