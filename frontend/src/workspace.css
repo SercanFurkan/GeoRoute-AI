@@ -314,3 +314,14 @@
   .planning-map .map-panel-header, .planning-map .map-panel-footer { padding-block: .25rem; }
   .planning-map .map-instructions { padding-block: .1875rem; }
 }
+
+/* Lead fix after review cycle 3: the phone scope bar keeps counts readable when Çalışma ayrıntısı is open (WCAG 1.4.10),
+   and resource pages keep a full-width scope bar in the 1280 band. */
+@media (width < 64rem) {
+  .scope-counts > span, .scope-counts > button { white-space: nowrap; }
+  .planning-context[data-mobile-expanded=true] .scope-bar { flex-wrap: wrap; }
+  .planning-context[data-mobile-expanded=true] .scope-bar :is(.scope-algorithm, .scope-warning) { flex: 1 0 100%; order: 10; white-space: normal; }
+}
+@media (64rem <= width < 90rem) {
+  .planning-context .scope-bar:only-child { flex: 1 1 100%; }
+}

@@ -6,7 +6,7 @@ Claude Code ve Codex oturuma bu dosyayı okuyarak başlar, bitirirken günceller
 
 | Alan | Değer |
 | --- | --- |
-| Şu an kimde | Boşta |
+| Şu an kimde | Claude Code |
 | Aktif dal | `main` (push yok) |
 | Son güncelleme | 11 Aralık 2026 · Claude Code |
 | Güncel faz | Phase 3 tamamlama dilimi bitti. Phase 4 kabul bekliyor, Phase 5 başladı (mock asistan). |

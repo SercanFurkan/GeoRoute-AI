@@ -8,7 +8,7 @@
 ┌───────────────────────────────────────────────────────────────────────────┐
 │ GeoRoute AI   Planlama   Teslimatlar   Kaynaklar   Raporlar      Ayarlar   │
 ├───────────────────────────────────────────────────────────────────────────┤
-│ Plan ▾   Tarih ▾   Depo ▾   Örnek veri   [Kısıtları düzenle] [Rotaları oluştur] │
+│ Plan ▾   Tarih ▾   Depo ▾   Örnek veri   [Optimizasyon ayarları] [Rotaları oluştur] │
 ├───────────────────────────────────────────────────────────────────────────┤
 │ Çalışma GR-04 · Tamamlandı           [Önceki çalışmalar] [Karşılaştır]    │
 ├─────────────────────┬──────────────────────────┬──────────────────────────┤
@@ -70,12 +70,12 @@ Telefon ayrıntısı form görünümüdür. Plan ilişkisi etkisi kaydetme önce
 ## 4. Optimizasyon ayarları
 
 ```text
-Kısıtları düzenle                                           [Kapat]
+Optimizasyon ayarları                                           [Kapat]
 Kapsam: Plan / Tarih / Depolar / Araçlar / Teslimatlar
 Hedef ▾  Yol profili ▾  Trafik yöntemi
 Kapasite ve vardiya · Zaman aralığı ve hizmet süresi · Tercihler
 Ön kontrol: Geçerli kapsam / Konum bekleyenler / Çakışan kayıtlar
-[Vazgeç] [Kısıtları kaydet]
+[Vazgeç] [Ayarları kaydet]
 ```
 
 Form taslak girdiyi kaydeder. Plan üst çubuğundaki Rotaları oluştur eylemi geçerli taslağı çalıştırır. Hatalı alanlara ön kontrol bağlantılarıyla ulaşılır. Kaydetme ve çalıştırma ayrı işlemlerdir.

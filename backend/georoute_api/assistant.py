@@ -306,15 +306,16 @@ def kilometres(metres: int | None) -> str:
 
 
 def duration(seconds: int | None) -> str:
-    # Floor like the client so the answer and the screen show the same value.
+    # Same rule as the client (runs-api formatDuration): whole minutes, seconds only below one minute.
     if seconds is None:
         return "Veri yok"
-    hours, minutes, remainder = seconds // 3600, seconds // 60 % 60, seconds % 60
+    if 0 < seconds < 60:
+        return f"{seconds} sn"
+    total = int(seconds / 60 + 0.5)
+    hours, minutes = divmod(total, 60)
     if hours:
-        return f"{hours} sa {minutes} dk"
-    if minutes:
-        return f"{minutes} dk {remainder} sn" if remainder else f"{minutes} dk"
-    return "0 dk" if seconds == 0 else f"{remainder} sn"
+        return f"{hours} sa {minutes} dk" if minutes else f"{hours} sa"
+    return f"{minutes} dk"
 
 
 def day(value: str | None) -> str:

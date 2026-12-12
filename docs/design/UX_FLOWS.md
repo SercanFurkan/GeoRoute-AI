@@ -22,8 +22,8 @@
 
 ## 4. Optimizasyon yapılandırması
 
-1. Planlama → **Kısıtları düzenle**. Hedef, araç ve depo kapsamı, kapasite, zaman aralığı, hizmet süresi, vardiya ve yol profili. Katı kısıtlar ve tercihler etiketlenir. Yalnızca sağlayıcının desteklediği parametreler düzenlenebilir.
-2. Ön kontrol geçerli teslimat/araç sayısını, konum bekleyenleri, plan dışı öğeleri ve çakışmaları gösterir. Engelleyici hata ilgili alana veya kayda bağlanır. Operatör kapsamı ve değişiklikleri inceler, **Kısıtları kaydet** ile taslağa yazar ve plan çubuğundan **Rotaları oluştur** ile gönderir.
+1. Planlama → **Optimizasyon ayarları**. Hedef, araç ve depo kapsamı, kapasite, zaman aralığı, hizmet süresi, vardiya ve yol profili. Katı kısıtlar ve tercihler etiketlenir. Yalnızca sağlayıcının desteklediği parametreler düzenlenebilir.
+2. Ön kontrol geçerli teslimat/araç sayısını, konum bekleyenleri, plan dışı öğeleri ve çakışmaları gösterir. Engelleyici hata ilgili alana veya kayda bağlanır. Operatör kapsamı ve değişiklikleri inceler, **Ayarları kaydet** ile taslağa yazar ve plan çubuğundan **Rotaları oluştur** ile gönderir.
 3. Durum Sırada → Hesaplanıyor → Tamamlandı veya Başarısız. Son tamamlanmış çalışma kimliğiyle açık kalır. Ağ kopmasında yeniden bağlanıp mevcut iş sorgulanır. Gönderim aynı plan/girdi için iş anahtarıyla tekilleştirilir. Yeniden deneme kontrollü yeni çalışma oluşturabilir. İptal yalnız sağlayıcı ve iş durumu destekliyorsa gösterilir.
 
 ## 5. Sonuç, istisna ve karşılaştırma
