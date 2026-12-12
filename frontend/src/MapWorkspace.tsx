@@ -1018,18 +1018,22 @@ export function MapWorkspace({
               aria-disabled={camera.zoom <= minZoom}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
             </button>
-            <button className="reset-camera" type="button" onClick={resetCamera}>
-              Ankara’ya dön
+            <button className="map-control-text" type="button" onClick={resetCamera} title="Ankara’ya dön">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.5" /><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3" /></svg>
+              <span className="map-control-label">Ankara’ya dön</span>
             </button>
-            {(routes.length > 0 || points.length > 0) && <button className="reset-camera" type="button" onClick={fitVisible}>
-              Görünüme sığdır
+            {(routes.length > 0 || points.length > 0) && <button className="map-control-text" type="button" onClick={fitVisible} title="Görünüme sığdır">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg>
+              <span className="map-control-label">Görünüme sığdır</span>
             </button>}
-            {activeRoute && <button className="reset-camera" type="button" onClick={fitSelectedRoute}>
-              Seçili rotaya sığdır
+            {activeRoute && <button className="map-control-text" type="button" onClick={fitSelectedRoute} title="Seçili rotaya sığdır">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5 6 7l3 3 4.5-6.5" /><circle cx="2.5" cy="12.5" r="1" /><circle cx="13.5" cy="3.5" r="1" /></svg>
+              <span className="map-control-label">Seçili rotaya sığdır</span>
             </button>}
-            <button ref={layersButtonRef} className="reset-camera map-layers-toggle" type="button"
+            <button ref={layersButtonRef} className="map-control-text map-layers-toggle" type="button" title="Katmanlar"
               aria-expanded={layersOpen} aria-controls="map-layers-panel" onClick={() => setLayersOpen((open) => !open)}>
-              Katmanlar
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 14 5.5 8 9 2 5.5ZM2 8.5 8 12l6-3.5" /></svg>
+              <span className="map-control-label">Katmanlar</span>
             </button>
             {layersOpen && (
               <div className="map-layers-panel" id="map-layers-panel" role="group" aria-label="Harita katmanları">

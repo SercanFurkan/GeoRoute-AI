@@ -499,7 +499,7 @@ test.describe("LIVE integration · QA stack (mutating, disposable data)", () => 
     const first = await test.step("Run CVRPTW, inspect the road route, stop and unassigned reason", async () => {
       await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
       await dialog.getByRole("radio", { name: /CVRPTW/ }).check();
-      await dialog.getByLabel("Hizmet günü").fill("2026-12-11");
+      await dialog.getByLabel("Hizmet günü").fill("11.12.2026");
       await dialog.getByLabel("Çözüm süresi sınırı (saniye)").fill("2");
       await dialog.getByRole("button", { name: "Ayarları kaydet" }).click();
       const { record } = await runOptimization(page, request);

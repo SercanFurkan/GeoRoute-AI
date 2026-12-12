@@ -258,7 +258,7 @@
 .run-vehicle-table tbody th { font-weight: 500; overflow-wrap: anywhere; }
 .run-vehicle-table :is(td, th):nth-child(3), .run-vehicle-table :is(td, th):nth-child(5) { text-align: end; font-variant-numeric: tabular-nums; }
 .run-vehicle-table td:nth-child(4) { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.run-vehicle-table tr[data-selected=true] td, .run-vehicle-table tr[data-selected=true] tbody th { background: #f0f7f4; }
+.run-vehicle-table tr[data-selected=true] > * { background: #f0f7f4; }
 .run-vehicle-table input { inline-size: 1.125rem; block-size: 1.125rem; accent-color: var(--color-action); }
 
 .run-precheck {
@@ -322,3 +322,15 @@
 .planning-dialog__content.run-algorithms-body { display: flex; flex-direction: column; gap: var(--dialog-space-04); }
 .run-algorithms-body > * { flex: none; }
 .run-precheck__alerts { display: contents; }
+
+/* Optimization settings: two columns on wide screens so the vehicle checklist is visible without scrolling past the algorithms. */
+.planning-dialog.run-dialog-settings { width: min(100% - 2rem, 49rem); }
+.run-config-layout, .run-config-column { display: grid; min-width: 0; gap: var(--dialog-space-04); align-content: start; }
+@media (width >= 64rem) {
+  .planning-dialog.run-dialog-settings { width: min(100% - 2rem, 62rem); }
+  .run-config-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--dialog-space-06); }
+  .run-vehicle-scroll { max-height: 15rem; }
+}
+@media (width < 32rem) {
+  .planning-dialog.run-dialog-settings { width: calc(100% - 1rem); }
+}

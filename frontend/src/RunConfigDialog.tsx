@@ -23,6 +23,18 @@ function parseFuel(value: string) {
   return /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.trim().replace(",", ".")) : NaN;
 }
 
+/** Accepts GG.AA.YYYY (also / or - separators) and ISO YYYY-MM-DD. Returns the ISO date or null for anything that is not a real calendar day. */
+function parseServiceDate(text: string): string | null {
+  const value = text.trim();
+  const local = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(value);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const [year, month, day] = local ? [Number(local[3]), Number(local[2]), Number(local[1])] : iso ? [Number(iso[1]), Number(iso[2]), Number(iso[3])] : [0, 0, 0];
+  if (year < 1 || month < 1 || month > 12 || day < 1) return null;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], selectionReset = false, onSave, close }: {
   config: RunConfig;
   workspace: Pick<Workspace, "deliveries" | "vehicles">;
@@ -37,7 +49,8 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
   const { vehicles, deliveries } = workspace;
   const [algorithm, setAlgorithm] = useState<RunAlgorithm>(config.algorithm);
   const [objective, setObjective] = useState<RunObjective>(config.objective ?? "distance");
-  const [serviceDate, setServiceDate] = useState(config.service_date);
+  // Chromium ignores the page language for <input type="date"> and would show MM/DD/YYYY, so the day is typed as GG.AA.YYYY.
+  const [dateText, setDateText] = useState(dateLabel(config.service_date));
   const [fuelEnabled, setFuelEnabled] = useState(config.fuel_l_per_100_km != null || config.fuel_price_try_per_l != null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(
     () => new Set(config.vehicle_ids ?? vehicles.map((vehicle) => vehicle.id)));
@@ -75,9 +88,8 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
     const consumption = fuelEnabled ? parseFuel(String(data.get("fuel_l_per_100_km") ?? "")) : null;
     const price = fuelEnabled ? parseFuel(String(data.get("fuel_price_try_per_l") ?? "")) : null;
     const nextErrors: ConfigErrors = {};
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate) || serviceDate.startsWith("0000")) {
-      nextErrors.service_date = "Geçerli bir hizmet günü seçin.";
-    }
+    const serviceDate = parseServiceDate(dateText);
+    if (!serviceDate) nextErrors.service_date = "Hizmet gününü GG.AA.YYYY biçiminde girin, örneğin 14.12.2026.";
     if (!Number.isInteger(limit) || limit < 1 || limit > 60) {
       nextErrors.time_limit_seconds = "1 ile 60 arasında bir tam sayı girin.";
     }
@@ -106,7 +118,7 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
       await onSave({
         algorithm,
         objective,
-        service_date: serviceDate,
+        service_date: serviceDate!,
         time_limit_seconds: limit,
         fuel_l_per_100_km: consumption,
         fuel_price_try_per_l: price,
@@ -134,7 +146,7 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
         errors[field] ? `${fieldId(field)}-error` : null,
       ].filter(Boolean).join(" ") || undefined,
       onChange(event: ChangeEvent<HTMLInputElement>) {
-        if (field === "service_date") setServiceDate(event.currentTarget.value);
+        if (field === "service_date") setDateText(event.currentTarget.value);
         if (errors[field]) setErrors((previous) => ({ ...previous, [field]: undefined }));
       },
     };
@@ -148,11 +160,13 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
   const exceeds = precheck.chosen > 0 && precheck.demand > precheck.capacity;
 
   return (
-    <RunDialog title="Optimizasyon ayarları" busy={busy} close={close} size="wide">
+    <RunDialog title="Optimizasyon ayarları" busy={busy} close={close} size="settings">
       <form id={formId} className="planning-dialog__content" onSubmit={(event) => void save(event)} noValidate>
         <p role="alert" className="planning-dialog__error run-live-region">{error || (Object.values(errors).some(Boolean) ? "İşaretli alanları kontrol edin." : null)}</p>
         <fieldset disabled={busy} className="planning-dialog__editor">
           <legend className="sr-only">Çalışma ayarları</legend>
+          <div className="run-config-layout">
+          <div className="run-config-column">
           <fieldset className="run-algorithms">
             <legend>Algoritma</legend>
             {(Object.keys(algorithmNames) as RunAlgorithm[]).map((value) => (
@@ -187,12 +201,15 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
           </div>
           <div className="planning-dialog__field">
             <label htmlFor={fieldId("service_date")}>Hizmet günü</label>
-            <input type="date" required value={serviceDate} {...fieldAttributes("service_date")} />
+            <input type="text" inputMode="numeric" autoComplete="off" required maxLength={10} placeholder="GG.AA.YYYY" value={dateText}
+              {...fieldAttributes("service_date")} />
             <p id={`${formId}-timezone`} className="planning-dialog__hint">
-              {serviceDate ? `${dateLabel(serviceDate)} · ` : ""}Europe/Istanbul saat dilimi
+              Biçim GG.AA.YYYY, örneğin 14.12.2026 · Europe/Istanbul saat dilimi
             </p>
             {fieldError("service_date")}
           </div>
+          </div>
+          <div className="run-config-column">
           <fieldset className="planning-dialog__group" aria-describedby={errors.vehicles ? `${fieldId("vehicles")}-error` : `${formId}-vehicles-hint`}>
             <legend>Araçlar</legend>
             {(droppedVehicleIds.length > 0 || selectionReset) && <p className="planning-dialog__note">
@@ -256,6 +273,8 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
               Sonuç “Tahmini” olarak işaretlenir. Planlanan yol mesafesinden hesaplanır, ölçülmüş tüketim değildir.
             </p>
           </fieldset>
+          </div>
+          </div>
         </fieldset>
       </form>
       <div className="run-precheck" data-warning={exceeds || precheck.chosen === 0}>

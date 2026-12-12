@@ -235,10 +235,8 @@ export function ComparisonDialog({ runs, candidate, onPreview, close }: {
   );
 }
 
-function stopTime(value: number) {
-  const seconds = value % 60;
-  return seconds ? `${clock(value)}:${String(seconds).padStart(2, "0")}` : clock(value);
-}
+/** Every time shown in the route inspector and comparison uses HH:MM (seconds are truncated). */
+const stopTime = clock;
 
 function Meter({ ratio }: { ratio: number | null }) {
   if (ratio == null) return null;

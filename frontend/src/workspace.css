@@ -147,8 +147,6 @@
   .run-strip select { width: 100%; }
   .run-strip .run-compare { grid-column: 1; justify-self: start; }
   .product-workspace:has(.plan-grid[data-inspector=true]) > :not(.plan-grid) { display: none; }
-  .planning-map .map-controls { inset: .5rem .5rem auto; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
-  .planning-map .map-controls button { min-width: 2.75rem; padding-inline: .5rem; }
 }
 
 .scope-algorithm { color: var(--color-ink); }
@@ -185,7 +183,8 @@
   .planning-head p { margin-top: 0; }
 }
 @media (width < 48rem) {
-  .planning-map .map-panel { grid-template-rows: auto minmax(15rem, 34dvh) auto auto; }
+  /* The phone map fills the viewport below its header instead of a fixed short strip. */
+  .planning-map .map-panel { grid-template-rows: auto minmax(max(20rem, calc(100dvh - 14rem)), 1fr) auto auto; }
 }
 
 /* Phase 4 completion: run summary, states, route visibility. */
@@ -256,4 +255,16 @@
 @media (width < 64rem) {
   .resource-layout[data-inspector=true] { grid-template-columns: minmax(0, 1fr); }
   .resource-layout[data-inspector=true] > :not(.plan-inspector) { display: none; }
+}
+
+/* Correction pass: one compact scope line on desktop, compact action row on the phone. */
+@media (width >= 64rem) {
+  .planning-context .scope-bar { flex: 1 1 100%; flex-wrap: nowrap; align-items: center; min-height: 2.25rem; padding-block: .25rem; gap: .25rem 1.25rem; white-space: nowrap; }
+  .planning-context .scope-bar .scope-algorithm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .planning-context .scope-bar .scope-revision { margin-left: auto; }
+  .planning-context .run-strip { flex: 1 1 100%; }
+}
+@media (width < 48rem) {
+  .planning-actions { width: 100%; gap: .375rem; }
+  .planning-actions > .primary-action, .planning-actions > .secondary-action { padding-inline: .5rem; white-space: nowrap; }
 }

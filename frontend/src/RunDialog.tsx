@@ -7,7 +7,7 @@ export function RunDialog({ title, close, busy = false, size = "default", childr
   title: string;
   close: () => void;
   busy?: boolean;
-  size?: "default" | "wide" | "xl";
+  size?: "default" | "wide" | "xl" | "settings";
   children: ReactNode;
 }) {
   const element = useRef<HTMLDialogElement>(null);
@@ -27,7 +27,7 @@ export function RunDialog({ title, close, busy = false, size = "default", childr
   }, []);
 
   return (
-    <dialog ref={element} className={size === "xl" ? "planning-dialog run-dialog-xl" : size === "wide" ? "planning-dialog run-dialog-wide" : "planning-dialog"}
+    <dialog ref={element} className={size === "xl" ? "planning-dialog run-dialog-xl" : size === "settings" ? "planning-dialog run-dialog-settings" : size === "wide" ? "planning-dialog run-dialog-wide" : "planning-dialog"}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();

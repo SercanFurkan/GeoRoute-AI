@@ -213,8 +213,8 @@
 
 .map-controls button {
   display: grid;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
   place-items: center;
   border: 1px solid var(--color-control);
   border-radius: 0.375rem;
@@ -226,11 +226,18 @@
   box-shadow: 0 0 0 2px white;
 }
 
-.map-controls .reset-camera {
-  padding-inline: 0.75rem;
+.map-controls .map-control-text {
   color: var(--color-action);
-  font-size: 0.8125rem;
-  font-weight: 500;
+}
+
+/* Text actions are icon buttons: the label stays in the accessible name and a tooltip, so the stack stays one compact column. */
+.map-control-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .map-controls button[aria-disabled="true"],
@@ -337,7 +344,12 @@
   }
 
   .map-controls {
-    inset: 0.75rem 0.75rem auto auto;
+    inset: 0.5rem 0.5rem auto auto;
+  }
+
+  .map-controls button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
   }
 
   .text-button {

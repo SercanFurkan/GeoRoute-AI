@@ -53,6 +53,8 @@ type Column<T> = {
   /** Narrow columns stay visible below 48rem; the rest move into the row disclosure. */
   narrow?: boolean;
   numeric?: boolean;
+  /** Long text (for example depot names) wraps inside a bounded column instead of widening the table. */
+  wrap?: boolean | "wide";
   sort(row: T): string | number | null;
   cell(row: T): Cell;
 };
@@ -236,11 +238,11 @@ function vehicleSpec(workspace: Workspace, run: RunRecord | null): Spec<VehicleR
         cell: (row) => <span className="rt-nowrap">{clock(row.record.shift_start_seconds)}–{clock(row.record.shift_end_seconds)}</span>,
       },
       { key: "work", label: "Azami çalışma", numeric: true, sort: (row) => row.record.max_work_seconds, cell: (row) => formatDuration(row.record.max_work_seconds) },
-      { key: "start", label: "Başlangıç deposu", sort: (row) => row.depotNames[0], cell: (row) => row.depotNames[0] },
-      { key: "end", label: "Bitiş deposu", sort: (row) => row.depotNames[1], cell: (row) => row.depotNames[1] },
+      { key: "start", label: "Başlangıç deposu", wrap: true, sort: (row) => row.depotNames[0], cell: (row) => row.depotNames[0] },
+      { key: "end", label: "Bitiş deposu", wrap: true, sort: (row) => row.depotNames[1], cell: (row) => row.depotNames[1] },
       sourceColumn<VehicleRow>(),
       {
-        key: "status", label: "Atama durumu", narrow: true, sort: (row) => row.status.rank,
+        key: "status", label: "Atama durumu", narrow: true, wrap: "wide", sort: (row) => row.status.rank,
         cell: (row) => <StatusCell status={row.status} />,
       },
       {
@@ -403,7 +405,7 @@ function DataTable<T extends Row>({ kind, spec, selectedId, onSelect, onEdit, on
         </p>
       </div>
       {kind === "vehicles" ? <p className="rt-note">
-        Araç kullanılabilirliği kalıcı bir alan değildir. Hangi araçların çalışmaya katılacağı Kısıtları düzenle ayarlarında seçilir.
+        Araç kullanılabilirliği kalıcı bir alan değildir. Hangi araçların çalışmaya katılacağı Optimizasyon ayarlarında seçilir.
         Yakıt tüketimi çalışma ayarlarında filo için girilir. Yük ve çalışma kullanımı son çalışmanın rota sonucundan gelir.
       </p> : null}
       <p className="rt-hint">Satır kimliğine basarak seçin. Enter ayrıntıyı düzenlemek için açar.</p>
@@ -443,7 +445,7 @@ function DataTable<T extends Row>({ kind, spec, selectedId, onSelect, onEdit, on
                 return [
                   <tr key={row.id} data-selected={selected} onDoubleClick={() => onEdit(row.id)}>
                     {spec.columns.map((column, index) => {
-                      const className = `${column.narrow ? "" : "rt-secondary"} ${column.numeric ? "rt-num" : ""}`;
+                      const className = `${column.narrow ? "" : "rt-secondary"} ${column.numeric ? "rt-num" : ""} ${column.wrap ? column.wrap === "wide" ? "rt-wrap rt-wrap--wide" : "rt-wrap" : ""}`;
                       if (index === 0) {
                         return (
                           <th key={column.key} scope="row" className={`${className} rt-first`}>

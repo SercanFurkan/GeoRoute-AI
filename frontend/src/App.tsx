@@ -99,6 +99,12 @@ export function App() {
   const queueFocus = useRef<HTMLButtonElement | null>(null);
   const queueTitle = useRef<HTMLHeadingElement | null>(null);
   const mapSwitch = useRef<HTMLButtonElement | null>(null);
+  /** On the phone the Harita switch also brings the map to the top of the screen so it uses the full viewport height. */
+  function showMapView() {
+    setMobileView("map");
+    if (!window.matchMedia("(width < 64rem)").matches) return;
+    requestAnimationFrame(() => document.querySelector(".planning-map")?.scrollIntoView({ block: "start" }));
+  }
   const data = workspace ?? empty;
   const hasExample = data.deliveries.some(({ source }) => source === "synthetic");
   const vehicleIds = useMemo(() => workspace ? workspace.vehicles.map((vehicle) => vehicle.id) : null, [workspace]);
@@ -538,7 +544,7 @@ export function App() {
           </span>}
         </p>}
         {section === "planning" && <div className="view-switch" role="group" aria-label="Yerleşim">
-          <button ref={mapSwitch} type="button" aria-pressed={mobileView === "map"} onClick={() => setMobileView("map")}>Harita</button>
+          <button ref={mapSwitch} type="button" aria-pressed={mobileView === "map"} onClick={showMapView}>Harita</button>
           <button type="button" aria-pressed={mobileView === "list"} onClick={() => setMobileView("list")}>Liste</button>
         </div>}
         {section !== "planning" && <div className="resource-layout" data-inspector={inspectorOpen && !!selected}>

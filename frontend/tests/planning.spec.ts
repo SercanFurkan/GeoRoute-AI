@@ -157,7 +157,7 @@ test("routes queue hides single routes, reports missing geometry and lists vehic
   await page.getByRole("button", { name: /Rota 01/ }).click();
   await expect(visible).toBeChecked();
   const inspector = page.getByRole("complementary", { name: "Rota ayrıntısı" });
-  await expect(inspector).toContainText("08:53:20 → 09:11:20");
+  await expect(inspector).toContainText("08:53 → 09:11");
   await expect(inspector).toContainText("Bekleme süresi");
   await expect(inspector).toContainText("%20");
   await expect(inspector.getByRole("button", { name: "Rotaya sığdır" })).toBeEnabled();
@@ -190,6 +190,37 @@ test("names the settings consistently, validates vehicle selection and saves it"
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("georoute-run-config") ?? "null"));
   expect(saved).toMatchObject({ algorithm: "sequential", vehicle_ids: ["V-1"], objective: "distance" });
   await expect(page.locator(".scope-algorithm")).toContainText("1/3 araç");
+});
+
+test("types the service day as GG.AA.YYYY, rejects impossible days and saves the ISO date", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockPlan(page, () => []);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
+  const dialog = page.getByRole("dialog", { name: "Optimizasyon ayarları" });
+  const date = dialog.getByLabel("Hizmet günü");
+  await expect(date).toHaveAttribute("type", "text");
+  await expect(date).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/);
+  await date.fill("31.02.2026");
+  await dialog.getByRole("button", { name: "Ayarları kaydet" }).click();
+  await expect(dialog.getByText("Hizmet gününü GG.AA.YYYY biçiminde girin")).toBeVisible();
+  await expect(date).toBeFocused();
+  await date.fill("15.12.2026");
+  await dialog.getByRole("button", { name: "Ayarları kaydet" }).click();
+  await expect(dialog).toHaveCount(0);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("georoute-run-config") ?? "null"));
+  expect(saved.service_date).toBe("2026-12-15");
+});
+
+test("shows the vehicle checklist without scrolling and one compact scope line on desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockPlan(page, () => [richRun("aaaaaaaa-0000-4000-8000-000000000001", "vrptw")]);
+  await page.goto("/");
+  const scope = page.locator(".scope-bar");
+  expect((await scope.boundingBox())!.height).toBeLessThanOrEqual(40);
+  await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
+  const dialog = page.getByRole("dialog", { name: "Optimizasyon ayarları" });
+  for (const vehicle of ["Araç 1", "Araç 2", "Araç 3"]) await expect(dialog.getByRole("checkbox", { name: new RegExp(vehicle) })).toBeInViewport({ ratio: 1 });
 });
 
 test("drops saved vehicle ids that are no longer in the plan and says so", async ({ page }) => {

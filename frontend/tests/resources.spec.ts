@@ -124,6 +124,45 @@ test("vehicles table shows route usage, unselected vehicles and the availability
   await expect(table.getByRole("row", { name: /V-3/ })).toContainText("Kuzey depo");
   await expect(table.getByRole("row", { name: /V-3/ })).toContainText("Veri yok");
   await expect(page.getByText("Araç kullanılabilirliği kalıcı bir alan değildir")).toBeVisible();
+  await expect(page.getByText("Hangi araçların çalışmaya katılacağı Optimizasyon ayarlarında seçilir.")).toBeVisible();
+  await expect(page.getByText("Kısıtları düzenle")).toHaveCount(0);
+});
+
+test("tables never widen the page and keep the last column reachable at the review sizes", async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [1920, 1080], [1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const section of ["Teslimatlar", "Araçlar", "Depolar"] as const) {
+      await open(page, section);
+      await page.getByRole("table", { name: new RegExp(section) }).waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${section} ${width}`).toBe(width);
+      if (width >= 1280) {
+        const region = page.locator(".rt-region");
+        const fits = await region.evaluate((node) => node.scrollWidth <= node.clientWidth);
+        expect(fits, `${section} ${width} fits without horizontal scroll`).toBe(true);
+        const last = page.getByRole("columnheader", { name: section === "Araçlar" ? /Çalışma kullanımı/ : /Kaynak/ });
+        await expect(last).toBeInViewport({ ratio: 1 });
+      }
+    }
+    await open(page, "Depolar");
+    if (width >= 1280) await expect(page.getByRole("button", { name: /Haritada göster D-1/ })).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("visually hidden labels in a scrolling table stay inside the table region", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "Araçlar");
+  await page.addStyleTag({ content: ".rt-table { min-width: 2400px; }" });
+  const region = page.locator(".rt-region");
+  expect(await region.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+});
+
+test("phone keeps delivery ids on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "Teslimatlar");
+  const id = page.getByRole("row", { name: /T-1/ }).locator(".rt-select .rt-mono");
+  const box = await id.boundingBox();
+  expect(box!.height).toBeLessThan(20);
 });
 
 test("depots table lists linked vehicles as start and end", async ({ page }) => {

@@ -1,7 +1,7 @@
 {
   "base": "http://127.0.0.1:5173",
-  "captured": "2026-12-11T19:21:44.911Z",
-  "run_id": "c19f5f8e-eb97-429b-b72c-71b0f7364ae5",
+  "captured": "2026-12-12T14:29:02.480Z",
+  "run_id": "b89e968d-2162-4c97-a8a6-9933191e5134",
   "files": [
     "planlama-1920x1080",
     "ozet-1920x1080",
@@ -53,10 +53,6 @@
     "hata-mock-390x844"
   ],
   "problems": [
-    "araclar-1440x900: horizontal page overflow doc=1508 body=1440 viewport=1440",
-    "depolar-1440x900: horizontal page overflow doc=1447 body=1440 viewport=1440",
-    "araclar-1280x800: horizontal page overflow doc=1508 body=1280 viewport=1280",
-    "depolar-1280x800: horizontal page overflow doc=1447 body=1280 viewport=1280",
     "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
     "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
   ]
