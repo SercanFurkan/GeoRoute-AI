@@ -355,3 +355,11 @@
 .run-summary-panel .run-summary-group { padding-inline: 0; border-left: 0; border-top: 1px solid var(--color-divider); padding-top: .5rem; }
 .run-summary-panel .run-summary-group:first-child { border-top: 0; padding-top: 0; }
 .run-summary-panel .run-summary-search dl { grid-template-columns: minmax(0, 1fr); }
+
+/* Comparison dialog: one shrinkable column. Only the table containers scroll horizontally, never the dialog. */
+.planning-dialog__content.run-compare-hub { grid-template-columns: minmax(0, 1fr); }
+.run-compare-hub > *, .run-algorithms-body > *, .run-pair-body > *, .run-algorithms-body, .run-pair-body { min-width: 0; max-width: 100%; }
+.run-compare-tabs, .run-compare-subtabs { flex-wrap: wrap; }
+.run-bundle__actions > button { flex: 1 1 auto; }
+.planning-dialog .run-baseline { flex-wrap: wrap; }
+.planning-dialog .run-baseline select { min-width: 0; max-width: 100%; flex: 1 1 11rem; }

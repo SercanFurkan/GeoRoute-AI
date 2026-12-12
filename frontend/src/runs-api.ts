@@ -391,12 +391,13 @@ export function formatDistance(metres: number | null | undefined) {
 
 export function formatDuration(seconds: number | null | undefined) {
   if (seconds == null) return "Veri yok";
-  const hours = Math.floor(seconds / 3_600);
-  const minutes = Math.floor(seconds / 60) % 60;
-  const remainder = seconds % 60;
-  if (hours) return `${hours} sa ${minutes} dk`;
-  if (minutes) return remainder ? `${minutes} dk ${remainder} sn` : `${minutes} dk`;
-  return seconds === 0 ? "0 dk" : `${remainder} sn`;
+  // Operational durations are shown to the minute; seconds only appear below one minute.
+  if (seconds > 0 && seconds < 60) return `${Math.round(seconds)} sn`;
+  const total = Math.round(seconds / 60);
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours) return minutes ? `${hours} sa ${minutes} dk` : `${hours} sa`;
+  return `${minutes} dk`;
 }
 
 export async function getRunComparison(candidateId: string, baselineId: string, signal?: AbortSignal) {

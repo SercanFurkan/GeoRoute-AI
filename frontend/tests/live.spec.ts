@@ -566,7 +566,8 @@ test.describe("LIVE integration · QA stack (mutating, disposable data)", () => 
       await runDetails.click();
       await page.getByRole("button", { name: new RegExp(`Rota .* ${route!.vehicle_id}`) }).click();
       await page.getByRole("complementary", { name: "Rota ayrıntısı" }).getByRole("button", { name: new RegExp(deliveryId) }).click();
-      await expect(page.getByRole("button", { name: "Harita", exact: true })).toBeFocused();
+      // Focus moves to the on-screen "ayrıntısına dön" control (not the scrolled-away Harita switch).
+      await expect(page.getByRole("button", { name: /ayrıntısına dön/ })).toBeFocused();
       await expect(camera).toBeVisible();
       await expect(camera).toContainText("Merkez 39,92° K, 32,88° D");
     });

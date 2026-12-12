@@ -215,7 +215,7 @@ function RecordedBenchmark() {
     <section className="run-recorded" aria-labelledby="run-recorded-title">
       <h3 id="run-recorded-title">Kayıtlı ölçüm <span className="run-estimate-tag">Salt okunur</span></h3>
       <p className="planning-dialog__note">
-        Bu tablo canlı çalışma değildir. Phase 3 ölçüm raporundan ({benchmarkSource.capturedAt}) alınmıştır ve bu plandaki çalışmalarla karıştırılmaz.
+        Bu tablo canlı çalışma değildir. Kayıtlı ölçüm raporundan ({benchmarkSource.capturedAt}) alınmıştır ve bu plandaki çalışmalarla karıştırılmaz.
       </p>
       <dl className="run-recorded-facts">
         <div className="run-fact"><dt>Veri</dt><dd>{benchmarkSource.dataset}</dd></div>

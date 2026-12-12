@@ -54,8 +54,11 @@ export const number = Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
 
 const coordinateNumber = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 5, maximumFractionDigits: 5 });
 /** Every coordinate is shown latitude first with the tr-TR decimal comma: "39,93123 K · 32,85123 D". */
+export function coordinateParts(latitude: number, longitude: number) {
+  return [`${coordinateNumber.format(latitude)} K`, `${coordinateNumber.format(longitude)} D`] as const;
+}
 export function formatCoordinates(latitude: number, longitude: number) {
-  return `${coordinateNumber.format(latitude)} K · ${coordinateNumber.format(longitude)} D`;
+  return coordinateParts(latitude, longitude).join(" · ");
 }
 
 /** A coordinate or minute value as it is typed in forms: decimal comma, no grouping. */

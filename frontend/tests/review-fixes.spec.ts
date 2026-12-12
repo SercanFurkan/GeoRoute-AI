@@ -63,6 +63,8 @@ for (const [width, height] of [[1280, 800], [1440, 900], [1920, 1080]]) {
     expect(overflow).toBeLessThanOrEqual(0);
     await expect(page.getByTestId("camera-position")).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".maplibregl-ctrl-attrib").first()).toBeInViewport();
+    // Acceptance minimum for the map canvas at every desktop size.
+    expect((await page.locator(".planning-map-canvas canvas").boundingBox())?.height).toBeGreaterThanOrEqual(520);
     // The warning and the solution line are one compact line on desktop.
     const box = await page.locator(".run-state").boundingBox();
     expect(box?.height).toBeLessThanOrEqual(44);
@@ -315,4 +317,161 @@ test("API errors show a dash and Veri yok instead of zero counts", async ({ page
   await expect(scope).toContainText("Veri yok");
   await expect(scope).not.toContainText("Revizyon 0");
   await expect(scope).not.toContainText("0 teslimat");
+});
+
+for (const width of [390, 320]) {
+  test(`the Karşılaştır dialog never overflows horizontally at ${width} px; only table containers scroll`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockPlan(page, [richRun("aaaaaaaa-0000-4000-8000-000000000001", "vrptw"), richRun("bbbbbbbb-0000-4000-8000-000000000002", "nearest")]);
+    await page.route("**/api/v1/runs/*/comparison*", (r) => r.fulfill({ status: 404, json: { detail: { code: "run_not_found", message: "Çalışma bulunamadı." } } }));
+    await page.goto("/");
+    await page.getByRole("button", { name: "Çalışma ayrıntısı" }).click();
+    await page.getByRole("button", { name: "Karşılaştır", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Karşılaştır" });
+    const tabs = dialog.getByRole("group", { name: "Karşılaştırma türü" });
+    const wide = () => dialog.evaluate((node, viewport) => {
+      const offenders: string[] = [];
+      const limit = Math.min(viewport, node.querySelector(".planning-dialog__content")?.getBoundingClientRect().right ?? viewport);
+      for (const element of node.querySelectorAll<HTMLElement>("*")) {
+        if (element.closest(".run-table-scroll") && !element.classList.contains("run-table-scroll")) continue;
+        const box = element.getBoundingClientRect();
+        if (box.width > 0 && (box.right > limit + 1 || box.left < -1)) offenders.push(`${element.tagName}.${element.className} ${Math.round(box.left)}-${Math.round(box.right)}`);
+      }
+      const content = node.querySelector<HTMLElement>(".planning-dialog__content");
+      return { offenders: offenders.slice(0, 5), scroll: content ? content.scrollWidth - content.clientWidth : 0 };
+    }, width);
+    await expect(dialog.getByRole("button", { name: "Üç yöntemi çalıştır" })).toBeVisible();
+    expect(await wide()).toEqual({ offenders: [], scroll: 0 });
+    await dialog.getByRole("button", { name: "Kayıtlı ölçüm" }).click();
+    expect(await wide()).toEqual({ offenders: [], scroll: 0 });
+    await tabs.getByRole("button", { name: "İki çalışma" }).click();
+    expect(await wide()).toEqual({ offenders: [], scroll: 0 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
+test("phone: after tapping a stop the focus is on a control that is on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPlan(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await queueTabs(page).getByRole("button", { name: "Rotalar" }).click();
+  await page.getByRole("button", { name: /^Rota 01/ }).click();
+  await page.locator(".plan-inspector button[data-stop-id]").first().click();
+  await expect(page.locator(".planning-map-canvas")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body) return "body";
+    const box = active.getBoundingClientRect();
+    const inside = box.top >= 0 && box.bottom <= window.innerHeight && box.height > 0;
+    return inside ? (active.closest(".map-selection-summary") ? "summary" : active.tagName.toLowerCase()) : `offscreen ${Math.round(box.top)}`;
+  })).toMatch(/^(summary|canvas)$/);
+});
+
+test("right-aligned sortable columns keep the mark right after the label", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockPlan(page);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Ana gezinme" }).getByRole("button", { name: "Teslimatlar", exact: true }).click();
+  for (const name of [/Talep/, /Hizmet süresi/]) {
+    const header = page.getByRole("columnheader", { name });
+    const label = (await header.locator(".rt-sort > span").first().boundingBox())!;
+    const mark = (await header.locator(".rt-sort__mark").boundingBox())!;
+    const cell = (await header.boundingBox())!;
+    expect(mark.x).toBeGreaterThanOrEqual(label.x + label.width - 1);
+    expect(mark.x - (label.x + label.width)).toBeLessThanOrEqual(12);
+    expect(mark.x + mark.width).toBeLessThanOrEqual(cell.x + cell.width + 1);
+  }
+});
+
+test("phone: the first screen keeps a compact unassigned link that opens the list", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPlan(page);
+  await page.goto("/");
+  const link = page.getByRole("button", { name: /1 atanamayan teslimatı listede aç/ });
+  await expect(link).toBeVisible();
+  await expect(link).toBeInViewport({ ratio: 1 });
+  expect(await page.getByLabel("Plan kapsamı").boundingBox().then((box) => box!.height)).toBeLessThanOrEqual(64);
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Atanamayan teslimatlar" })).toBeFocused();
+});
+
+test("operational durations round to minutes, the work limit and coordinates do not wrap, wording has no Phase 3", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const run = richRun("aaaaaaaa-0000-4000-8000-000000000001", "vrptw");
+  Object.assign(run.result.routes[0], { waiting_seconds: 2653, travel_seconds: 3441, work_limit_seconds: 36000 });
+  await mockPlan(page, [run]);
+  await page.goto("/");
+  await queueTabs(page).getByRole("button", { name: "Rotalar" }).click();
+  await page.getByRole("button", { name: /^Rota 01/ }).click();
+  const inspector = page.getByRole("complementary", { name: "Rota ayrıntısı" });
+  await expect(inspector).toContainText("44 dk");
+  await expect(inspector).toContainText("57 dk");
+  await expect(inspector).not.toContainText(/\d+ dk \d+ sn/);
+  await expect(inspector.locator(".nowrap", { hasText: "10 sa sınır" })).toHaveCSS("white-space", "nowrap");
+  await queueTabs(page).getByRole("button", { name: /^Teslimatlar$/ }).click();
+  await page.getByRole("button", { name: /Teslimat T-1/ }).click();
+  const place = page.getByRole("complementary", { name: "Seçim ayrıntısı" }).locator("dd .nowrap");
+  await expect(place).toHaveCount(2);
+  await expect(place.first()).toHaveCSS("white-space", "nowrap");
+  await page.getByRole("button", { name: "Karşılaştır", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Karşılaştır" });
+  await dialog.getByRole("button", { name: "Kayıtlı ölçüm" }).click();
+  await expect(dialog).toContainText("Kayıtlı ölçüm raporundan");
+  await expect(dialog).not.toContainText("Phase 3");
+});
+
+test("on an API error actions that need plan data are disabled and explained", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/v1/workspace", (r) => r.fulfill({ status: 503, json: { status: "unavailable" } }));
+  await page.route("**/api/v1/runs", (r) => r.fulfill({ json: [] }));
+  await page.goto("/");
+  await expect(page.getByLabel("Plan kapsamı")).toContainText("Veri yok");
+  for (const name of ["Teslimat ekle", "Optimizasyon ayarları"]) {
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAccessibleDescription(/Plan verileri yüklenemedi/);
+  }
+});
+
+test("every dialog keeps its status and alert regions mounted from the start", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockPlan(page, [richRun("aaaaaaaa-0000-4000-8000-000000000001", "vrptw"), richRun("bbbbbbbb-0000-4000-8000-000000000002", "nearest")]);
+  await page.route("**/api/v1/runs/*/comparison*", (r) => r.fulfill({ status: 404, json: { detail: { code: "run_not_found", message: "Çalışma bulunamadı." } } }));
+  await page.goto("/");
+  const regions = (dialog: import("@playwright/test").Locator) => dialog.evaluate((node) => ({
+    status: node.querySelectorAll("[role=status]").length, alert: node.querySelectorAll("[role=alert]").length,
+  }));
+  const dialog = page.getByRole("dialog");
+  const open = async (name: string) => { await page.getByRole("button", { name, exact: true }).first().click(); await expect(dialog).toBeVisible(); };
+  const close = async () => { await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); };
+
+  await open("İçe aktar");
+  const imported = await regions(dialog);
+  expect(imported.status).toBeGreaterThanOrEqual(1);
+  expect(imported.alert).toBeGreaterThanOrEqual(1);
+  await close();
+
+  await open("Optimizasyon ayarları");
+  const settings = await regions(dialog);
+  expect(settings.status).toBeGreaterThanOrEqual(1);
+  expect(settings.alert).toBeGreaterThanOrEqual(1);
+  await dialog.getByRole("button", { name: /^Vazgeç$/ }).click();
+
+  await open("Teslimat ekle");
+  const form = await regions(dialog);
+  expect(form.status).toBeGreaterThanOrEqual(2);
+  expect(form.alert).toBeGreaterThanOrEqual(2);
+  await dialog.getByLabel("Kimlik", { exact: true }).fill("T-1");
+  await dialog.getByRole("button", { name: "Kaydet", exact: true }).click();
+  expect(await regions(dialog)).toEqual(form);
+  await close();
+
+  await open("Karşılaştır");
+  const before = await regions(dialog);
+  expect(before.status).toBeGreaterThanOrEqual(2);
+  expect(before.alert).toBeGreaterThanOrEqual(2);
+  await dialog.getByRole("button", { name: "Kayıtlı ölçüm" }).click();
+  await dialog.getByRole("group", { name: "Karşılaştırma türü" }).getByRole("button", { name: "İki çalışma" }).click();
+  expect(await regions(dialog)).toEqual(before);
 });

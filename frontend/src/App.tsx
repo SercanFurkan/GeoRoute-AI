@@ -9,7 +9,7 @@ import { comparisonBundle } from "./AlgorithmComparison";
 import { CompareDialog } from "./CompareDialog";
 import { RouteSwatch } from "./run-format";
 import { RunFailureMessage, RunStateNotice, RunSummary, qualityLabel, validationLabel } from "./RunSummary";
-import { clock, formatCoordinates, number, request, sourceName, type Delivery, type Depot, type ResourceKind, type Vehicle, type Workspace } from "./planning-api";
+import { clock, coordinateParts, number, request, sourceName, type Delivery, type Depot, type ResourceKind, type Vehicle, type Workspace } from "./planning-api";
 import {
   algorithmNames, dateLabel, formatDistance, formatDuration, formatRatio, resultStatusNames, routeColor, routeLoadUtilization, routeName,
   runStatusNames, unassignedReasonNames,
@@ -123,6 +123,15 @@ export function App() {
     if (!window.matchMedia(phoneQuery).matches) return;
     requestAnimationFrame(() => document.querySelector(".planning-map")?.scrollIntoView({ block: "start" }));
   }
+  /** After a phone switch to the map, focus goes to a control that is on screen: the "ayrıntısına dön" button, else the map. */
+  function focusMapEntry() {
+    if (!window.matchMedia(phoneQuery).matches) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(".map-selection-summary button") ??
+        document.querySelector<HTMLElement>(".planning-map-canvas canvas");
+      target?.focus({ preventScroll: true });
+    }));
+  }
   const data = workspace ?? empty;
   const hasExample = data.deliveries.some(({ source }) => source === "synthetic");
   const vehicleIds = useMemo(() => workspace ? workspace.vehicles.map((vehicle) => vehicle.id) : null, [workspace]);
@@ -225,6 +234,8 @@ export function App() {
   const kind = section === "planning" ? "deliveries" : section;
   const items = data[kind].filter(({ id, name }) =>
     `${name} ${id}`.toLocaleLowerCase("tr-TR").includes(query.trim().toLocaleLowerCase("tr-TR")));
+  const unavailable = !workspace;
+  const unavailableProps = unavailable ? { disabled: true, "aria-describedby": "workspace-unavailable" } : {};
   const canRun = !!(workspace && data.deliveries.length && data.vehicles.length && data.depots.length);
   const pending = history.runs.find((entry) => entry.id === history.waitingId) ??
     history.runs.find((entry) => entry.status === "queued" || entry.status === "running");
@@ -393,7 +404,7 @@ export function App() {
       setInspectorOpen(false);
       setAssistant(null);
       setMapReturn(null);
-      requestAnimationFrame(() => mapSwitch.current?.focus({ preventScroll: true }));
+      focusMapEntry();
     }
     showMapView();
     setFitRequest((current) => ({ routeIds: [id], serial: (current?.serial ?? 0) + 1 }));
@@ -429,7 +440,7 @@ export function App() {
     if (window.matchMedia(phoneQuery).matches) {
       setInspectorOpen(false);
       setAssistant(null);
-      requestAnimationFrame(() => mapSwitch.current?.focus({ preventScroll: true }));
+      focusMapEntry();
     }
     showMapView();
     setFocusRequest((current) => ({ pointId: point.id, kind: point.kind, serial: (current?.serial ?? 0) + 1 }));
@@ -443,7 +454,7 @@ export function App() {
     if (window.matchMedia(phoneQuery).matches) {
       // The phone shows the map with the record selected; the inspector would hide it.
       showMapView();
-      requestAnimationFrame(() => mapSwitch.current?.focus({ preventScroll: true }));
+      focusMapEntry();
     } else {
       setInspectorOpen(true);
       setInspectorFocus((serial) => serial + 1);
@@ -525,7 +536,8 @@ export function App() {
                   <dt>Hizmet başlangıcı</dt><dd>{clock(selectedAssignment.serviceStart)}</dd>
                   <dt>Ayrılış</dt><dd>{clock(selectedAssignment.departure)}</dd>
                 </>}
-                {"longitude" in selected && <><dt>Konum</dt><dd>{formatCoordinates(selected.latitude, selected.longitude)}</dd></>}
+                {"longitude" in selected && <><dt>Konum</dt><dd>{(() => { const [lat, lon] = coordinateParts(selected.latitude, selected.longitude);
+                  return <><span className="nowrap">{lat}</span> · <span className="nowrap">{lon}</span></>; })()}</dd></>}
                 {editable && "demand_units" in editable && <><dt>Talep</dt><dd>{editable.demand_units} birim</dd>
                   <dt>Zaman aralığı</dt><dd>{clock(editable.window_start_seconds)}–{clock(editable.window_end_seconds)}</dd>
                   <dt>Hizmet süresi</dt><dd>{formatDuration(editable.service_seconds)}</dd></>}
@@ -593,7 +605,7 @@ export function App() {
             <button className="secondary-action" type="button" onClick={() => setDialog({ type: "import" })}>İçe aktar</button>
             {section === "planning" && !hasExample && <button className={canRun ? "secondary-action" : "primary-action"} type="button" disabled={!workspace || busy}
               onClick={() => void loadDemo()}>{busy ? "Örnek yükleniyor…" : "Örnek planı yükle"}</button>}
-            {section === "planning" && <button className="secondary-action" type="button" onClick={() => setDialog({ type: "constraints" })}>Optimizasyon ayarları</button>}
+            {section === "planning" && <button className="secondary-action" type="button" {...unavailableProps} onClick={() => setDialog({ type: "constraints" })}>Optimizasyon ayarları</button>}
             {section === "planning" && (canRun || hasExample) && <button className="primary-action" type="button"
               aria-describedby={!canRun ? "run-explanation" : undefined}
               disabled={!canRun || history.submitting || Boolean(pending)}
@@ -611,6 +623,9 @@ export function App() {
             <span><strong>{scopeCount(data.vehicles.length)}</strong> araç</span>
             <span><strong>{scopeCount(data.depots.length)}</strong> depo</span>
             <span className="scope-revision">{workspace ? `Revizyon ${data.revision}` : loadError ? "Veri yok" : "Veri bekleniyor"}</span>
+            {phone && section === "planning" && result && result.unassigned.length > 0 && <button className="scope-unassigned" type="button"
+              aria-label={`${result.unassigned.length} atanamayan teslimatı listede aç`} onClick={openUnassigned}>
+              <span aria-hidden="true">◆ </span>{result.unassigned.length} atanamayan</button>}
           </span>
           {section === "planning" && workspace && <span className="scope-algorithm">Sonraki çalışma: {algorithmNames[history.config.algorithm]}
             {data.vehicles.length > 0 && ` · ${number.format(selectedVehicleCount)}/${number.format(data.vehicles.length)} araç`} · Hizmet günü {dateLabel(history.config.service_date)}</span>}
@@ -658,6 +673,7 @@ export function App() {
         {section === "planning" && workspace && !canRun && hasExample && <p id="run-explanation">Çalışma için teslimat, araç ve depo gerekli.</p>}
         <p className="sr-only" role="status" aria-live="polite">{pending ? `Çalışma ${runStatusNames[pending.status].toLowerCase()}…` : history.announcement || notice}</p>
         <p className="sr-only" role="status" aria-live="polite" data-testid="route-visibility-status">{visibilityNote}</p>
+        {unavailable && <p className="sr-only" id="workspace-unavailable">{loadError ? "Plan verileri yüklenemedi, bu işlem kullanılamıyor. Yeniden deneyin." : "Plan verileri yükleniyor, bu işlem yüklenince kullanılabilir."}</p>}
         {notice && <p className="workspace-notice">{notice}</p>}
         {section === "planning" && previewRun && <div className="workspace-notice">
           <span>Harita önizlemesi · {algorithmNames[previewRun.request.algorithm]}</span>
@@ -688,7 +704,7 @@ export function App() {
                 {section === "planning" && queue === "routes" ? "Rota listesi" : section === "planning" && queue === "unassigned" ? "Atanamayan teslimatlar" :
                   section === "planning" ? label[kind].plural : "Kayıtlar"}
               </h2>
-              {section === "planning" && queue === "deliveries" && <button className="small-action" type="button" onClick={() => setDialog({ type: "resource", kind })}>
+              {section === "planning" && queue === "deliveries" && <button className="small-action" type="button" {...unavailableProps} onClick={() => setDialog({ type: "resource", kind })}>
                 {label[kind].singular} ekle
               </button>}
             </header>

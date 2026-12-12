@@ -144,10 +144,10 @@
   .planning-context { display: grid; gap: .375rem; }
   .planning-context .scope-bar { min-height: 2.75rem; }
   /* One short row: counts and the Çalışma ayrıntısı disclosure. Everything else folds into the disclosure so the map dominates. */
-  .planning-context .scope-bar { padding: .25rem .5rem .25rem .625rem; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; }
-  .scope-counts { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .75rem; min-width: 0; flex: 1 1 auto; }
+  .planning-context .scope-bar { padding: .125rem .5rem .125rem .625rem; flex-wrap: nowrap; align-items: center; gap: .125rem .5rem; }
+  .scope-counts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; min-width: 0; flex: 1 1 0; }
   .scope-bar .scope-revision { font-size: .75rem; }
-  .mobile-run-toggle { display: block; margin-left: auto; min-height: 2.75rem; padding-inline: .5rem; color: var(--color-action); font-weight: 600; }
+  .mobile-run-toggle { display: block; flex: none; margin-left: auto; min-height: 2.75rem; padding-inline: .5rem; color: var(--color-action); font-weight: 600; }
   .mobile-run-toggle[aria-expanded=true] { background: var(--workspace-selected); }
   .planning-context[data-mobile-expanded=false] .scope-algorithm, .planning-context[data-mobile-expanded=false] .scope-warning { display: none; }
   /* The revision is part of the folded detail whenever the disclosure exists, so the scope line stays one row. */
@@ -163,7 +163,7 @@
 }
 
 .scope-algorithm { color: var(--color-ink); }
-.scope-counts { display: contents; }
+@media (width >= 64rem) { .scope-counts { display: contents; } }
 .queue-warning { color: var(--workspace-warning); font-weight: 600; }
 .queue-note { padding: .5rem .75rem; border-top: 1px solid var(--color-divider); color: var(--color-secondary); font-size: .75rem; line-height: 1rem; overflow-wrap: anywhere; }
 .run-date-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin-left: .5rem; padding: .125rem .5rem; border-left: 3px solid var(--workspace-warning); background: var(--workspace-warning-bg); color: var(--workspace-warning); }
@@ -292,3 +292,25 @@
 }
 
 .run-summary-panel > .panel-heading h2 { margin: 0; font-size: .9375rem; }
+
+.nowrap { white-space: nowrap; }
+.scope-unassigned { display: none; }
+@media (width < 64rem) {
+  .scope-unassigned { display: inline-flex; align-items: center; flex: 0 0 100%; justify-content: flex-start; min-height: 1.5rem; padding: 0 .25rem 0 0; color: var(--workspace-warning); font-weight: 600; font-size: .8125rem; cursor: pointer; text-decoration: underline; text-underline-offset: .15em; }
+}
+
+/* 1280 band: the scope line and the run strip share one row so the map keeps its minimum height (520 px at 1280 x 800).
+   The next-run summary stays in the DOM, visually hidden, and is reachable through Optimizasyon ayarları. */
+@media (64rem <= width < 90rem) {
+  .product-workspace { padding-block: .5rem .5rem; }
+  .planning-head { margin-bottom: .375rem; }
+  .planning-context { gap: .25rem; margin-bottom: .25rem; flex-wrap: wrap; }
+  .planning-context .scope-bar { flex: 0 0 auto; min-height: 2.5rem; }
+  .planning-context .scope-bar .scope-algorithm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .planning-context .scope-bar .scope-revision { margin-left: .5rem; }
+  .planning-context .run-strip { flex: 1 1 0; min-width: 0; min-height: 2.5rem; flex-wrap: wrap; }
+  .run-strip label select { max-width: 17rem; }
+  .run-state { min-height: 2rem; padding-block: .125rem; }
+  .planning-map .map-panel-header, .planning-map .map-panel-footer { padding-block: .25rem; }
+  .planning-map .map-instructions { padding-block: .1875rem; }
+}

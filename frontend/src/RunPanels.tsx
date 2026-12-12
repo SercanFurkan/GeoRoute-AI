@@ -281,7 +281,7 @@ export function RouteInspector({ route, index, deliveries, depots = [], dataDate
     ["Hizmet süresi", formatDuration(route.service_seconds)],
     ["Bekleme süresi", route.waiting_seconds == null ? "Veri yok" : formatDuration(route.waiting_seconds)],
     ["Toplam plan süresi", formatDuration(route.duration_seconds)],
-    ["Çalışma kullanımı", <><span>{formatRatio(workRatio)}{route.work_limit_seconds ? ` · sınır ${formatDuration(route.work_limit_seconds)}` : ""}</span><Meter ratio={workRatio} /></>],
+    ["Çalışma kullanımı", <><span>{formatRatio(workRatio)}{route.work_limit_seconds ? <> · <span className="nowrap">{formatDuration(route.work_limit_seconds)} sınır</span></> : ""}</span><Meter ratio={workRatio} /></>],
     ["Yük / kapasite", <><span>{raw(route.load_units)} / {raw(route.capacity_units)} birim · {formatRatio(loadRatio)}</span><Meter ratio={loadRatio} /></>],
     ["Yakıt (Tahmini)", formatLitres(route.fuel_litres)],
     ["Yakıt maliyeti (Tahmini)", route.fuel_cost_try == null ? "Veri yok" : tryFormat.format(route.fuel_cost_try)],

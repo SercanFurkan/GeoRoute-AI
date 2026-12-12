@@ -277,7 +277,7 @@ const metersPerDegreeLat = 110_540;
 const metersPerDegreeLng = 111_320 * Math.cos((ankara[1] * Math.PI) / 180);
 const anchorCandidates = 60;
 // Anchors keep at least this clearance (m) from stops, other labels and other routes' lines when the geometry allows.
-const clearanceCap = 260;
+const clearanceCap = 2600;
 
 // One label position per route, taken from the geometry. Candidates are spread along the route and the one
 // with the most clearance from stops, from earlier routes' labels and from other routes' lines wins, so shared
@@ -331,7 +331,8 @@ function routeAnchorsGeoJson(
           nearestLine = Math.min(nearestLine, Math.hypot(other[vertex][0] - here[0], other[vertex][1] - here[1]));
         }
       }
-      const score = Math.min(nearestAnchor, nearestStop, nearestLine * 1.4, clearanceCap) - Math.abs(fraction - 0.5) * 100;
+      // The selected route's label is wider, so it needs twice the clearance from stop numbers.
+      const score = Math.min(nearestAnchor, nearestStop * (route.id === selected ? 0.5 : 1), nearestLine * 1.4, clearanceCap) - Math.abs(fraction - 0.5) * 100;
       if (!best || score > best.score) {
         const [a, b] = [line[segment - 1], line[segment]];
         best = { score, metric: here, coordinates: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] };
@@ -420,14 +421,14 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
     "symbol-placement": "line" as const,
     "icon-rotation-alignment": "viewport" as const,
     "icon-allow-overlap": false,
-    "icon-padding": 6,
+    "icon-padding": 36,
   };
   map.addLayer({
     id: "georoute-route-label",
     type: "symbol",
     source: routeSource,
     filter: ["!", selected],
-    layout: { ...lineLabel, "icon-image": ["get", "shortLabel"], "symbol-spacing": 320, "symbol-sort-key": ["get", "index"] },
+    layout: { ...lineLabel, "icon-image": ["get", "shortLabel"], "symbol-spacing": 520, "symbol-sort-key": ["get", "index"] },
     paint: { "icon-opacity": ["case", dim, inactiveRouteOpacity, 1] },
   });
   map.addLayer({
@@ -435,7 +436,7 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
     type: "symbol",
     source: routeSource,
     filter: selected,
-    layout: { ...lineLabel, "icon-image": ["get", "longLabel"], "symbol-spacing": 220 },
+    layout: { ...lineLabel, "icon-image": ["get", "longLabel"], "symbol-spacing": 420 },
   });
 
   // Hover ring: thin, no fill. Selection ring: thicker, white halo. Inactive: faded.
