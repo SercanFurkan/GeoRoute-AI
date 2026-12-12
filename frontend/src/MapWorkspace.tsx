@@ -30,6 +30,8 @@ export interface MapPoint {
   unassigned?: boolean;
   /** Route the stop belongs to. Optional; lets the map dim stops of inactive routes and fit a route's stops. */
   routeId?: string;
+  /** Short operational facts shown in the map card, e.g. "Rota 01 · 3. durak · Varış 09:12". */
+  detail?: string;
 }
 
 export interface MapRoute {
@@ -167,6 +169,19 @@ function pointsGeoJson(
   };
 }
 
+function mapCard(title: string, detail?: string) {
+  const card = document.createElement("div");
+  const heading = document.createElement("strong");
+  heading.textContent = title;
+  card.append(heading);
+  for (const line of detail?.split(" · ") ?? []) {
+    const row = document.createElement("span");
+    row.textContent = line;
+    card.append(row);
+  }
+  return card;
+}
+
 function routeShortText(route: MapRoute) {
   return `R${Number(route.name.match(/\d+/)?.[0] ?? 0)}`;
 }
@@ -207,6 +222,45 @@ function textImage(
   return { data: context.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: scale };
 }
 
+// Numbered stop pin: a teardrop in the route colour with a white rim and the stop number inside.
+// The image is anchored at its tip (icon-anchor bottom), so the tip sits on the delivery location.
+function pinImage(text: string, fill: string) {
+  const scale = 2;
+  const width = text.length > 2 ? 30 : 26;
+  const height = 34;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  context.scale(scale, scale);
+  const cx = width / 2;
+  const r = width / 2 - 1.5;
+  const cy = r + 1.5;
+  const drawPin = (radius: number) => {
+    context.beginPath();
+    context.arc(cx, cy, radius, Math.PI * 0.8, Math.PI * 0.2);
+    context.lineTo(cx, height - 1.5 - (r - radius));
+    context.closePath();
+  };
+  context.shadowColor = "rgba(24, 40, 33, 0.28)";
+  context.shadowBlur = 2;
+  context.shadowOffsetY = 1;
+  context.fillStyle = "#ffffff";
+  drawPin(r);
+  context.fill();
+  context.shadowColor = "transparent";
+  context.fillStyle = fill;
+  drawPin(r - 2);
+  context.fill();
+  context.fillStyle = "#ffffff";
+  context.font = `600 ${text.length > 2 ? 10 : 11}px "IBM Plex Sans", system-ui, sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(text, cx, cy + 0.5);
+  return { data: context.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: scale };
+}
+
 // Route numbers are drawn as small images because the local basemap style has no glyph source.
 // They give every route a name that does not depend on its colour.
 function ensureRouteLabels(map: Map, routes: readonly MapRoute[]) {
@@ -232,7 +286,7 @@ function addMissingImage(map: Map, id: string) {
   if (map.hasImage(id)) return;
   const stop = id.startsWith(stopImagePrefix) ? /^georoute-stop:(\d+):(.+)$/.exec(id) : null;
   const image = stop
-    ? textImage(stop[1], { size: 10, height: 18, fill: stop[2], ink: "#ffffff", border: "#ffffff", pad: 5 })
+    ? pinImage(stop[1], stop[2])
     : id.startsWith(depotLabelPrefix)
       ? textImage(
         id.slice(depotLabelPrefix.length).replace(/^(.{26}).+$/, "$1…"),
@@ -557,7 +611,8 @@ function addPlanningLayers(map: Map, container: HTMLElement) {
   const hasStopImage: ExpressionSpecification = ["has", "stopImage"];
   const stopNumber = {
     "icon-image": ["get", "stopImage"] as ExpressionSpecification,
-    "icon-padding": 1,
+    "icon-anchor": "bottom" as const,
+    "icon-padding": 0,
   };
   map.addLayer({
     id: "georoute-stop-number",
@@ -727,6 +782,17 @@ export function MapWorkspace({
     : selectedPoint && pointIndex.get(pointKey(selectedPoint)) || null;
   const activeRoute = selectedRoute ? routeIndex.get(selectedRoute) ?? null : null;
   const activeRouteId = activeRoute?.id ?? null;
+  // A card stays open on the selected point (click or list selection) with its operational facts.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mapState !== "available" || !activePoint) return;
+    const card = new Popup({ className: "planning-map-card", closeButton: false, closeOnClick: false, focusAfterOpen: false,
+      maxWidth: "min(17rem, 70vw)", offset: activePoint.order !== undefined && !activePoint.unassigned ? [0, -30] : 14 })
+      .setLngLat([activePoint.longitude, activePoint.latitude])
+      .setDOMContent(mapCard(activePoint.name, activePoint.detail))
+      .addTo(map);
+    return () => { card.remove(); };
+  }, [activePoint, mapState]);
   const pointsData = useMemo(() => pointsGeoJson(points, activePoint, activeRouteId), [points, activePoint, activeRouteId]);
   const routesData = useMemo(() => routesGeoJson(routes, activeRouteId), [routes, activeRouteId]);
   const anchorsData = useMemo(() => routeAnchorsGeoJson(routes, points, activeRouteId), [routes, points, activeRouteId]);
@@ -910,7 +976,7 @@ export function MapWorkspace({
         hovered = hit.feature;
         map.setFeatureState({ source: hovered.source, id: hovered.id }, { hovered: true });
         canvas.style.cursor = "pointer";
-        hover.setText(hit.item.name);
+        hover.setDOMContent(mapCard(hit.item.name, hit.type === "point" ? hit.item.detail : undefined));
       }
       hover.setLngLat(hit.type === "point"
         ? [hit.item.longitude, hit.item.latitude]

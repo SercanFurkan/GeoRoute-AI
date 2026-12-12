@@ -85,6 +85,12 @@ function RovingList({ label, children }: { label: string; children: ReactNode })
 
 const runClock = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+function deliveryFacts(item: object) {
+  const record = item as Partial<Delivery>;
+  return record.demand_units !== undefined && record.window_start_seconds !== undefined && record.window_end_seconds !== undefined ?
+    `Talep ${record.demand_units} birim · Teslim saati ${clock(record.window_start_seconds)}–${clock(record.window_end_seconds)}` : undefined;
+}
+
 export function App() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -197,6 +203,14 @@ export function App() {
       const index = routeList?.indexOf(route) ?? selectedRouteIndex;
       return route.stops.map((stop) => [stop.delivery_id, routeColor(index)] as const);
     }));
+    // Facts for the map card: route, stop order, arrival and service time from the displayed result.
+    const facts = new Map(shown.flatMap((route) => {
+      const index = routeList?.indexOf(route) ?? selectedRouteIndex;
+      return route.stops.map((stop, order) => [stop.delivery_id,
+        `${routeName(index)} · ${order + 1}. durak · Varış ${clock(stop.arrival_seconds)} · Hizmet ${formatDuration(stop.departure_seconds - stop.service_start_seconds)}`] as const);
+    }));
+    const issues = new Map(showRoadResults ? (result?.unassigned ?? []).map((item) =>
+      [item.delivery_id, `Atanamadı · ${unassignedReasonNames[item.reason] ?? "Neden belirtilmedi"}`] as const) : []);
     // Which route each assigned delivery belongs to in the displayed result (lets the map dim and fit by stops).
     const owners = new Map<string, string>(showRoadResults ?
       (routeList ?? []).flatMap((route) => route.stops.map((stop) => [stop.delivery_id, route.vehicle_id] as const)) : []);
@@ -204,12 +218,13 @@ export function App() {
       ...(visibleLocations?.deliveries ?? data.deliveries).map((item) => ({
         ...item, kind: "delivery" as const, order: orders.get(item.id),
         routeColor: colors.get(item.id),
+        detail: facts.get(item.id) ?? issues.get(item.id) ?? deliveryFacts(item),
         unassigned: showRoadResults && unassignedIds.has(item.id),
         routeId: owners.get(item.id),
       })),
-      ...(visibleLocations?.depots ?? data.depots).map((item) => ({ ...item, kind: "depot" as const })),
+      ...(visibleLocations?.depots ?? data.depots).map((item) => ({ ...item, kind: "depot" as const, detail: "Depo · Araçların çıkış ve dönüş noktası" })),
     ];
-  }, [data.deliveries, data.depots, visibleLocations, selectedRoute, selectedRouteIndex, showRoadResults, unassignedIds, routeList]);
+  }, [data.deliveries, data.depots, visibleLocations, selectedRoute, selectedRouteIndex, showRoadResults, unassignedIds, routeList, result]);
   const onlySelectedActive = onlySelectedRoute && routeId !== null;
   const mapRoutes = useMemo<MapRoute[]>(() => showRoadResults ? (routeList ?? []).flatMap((route, index) =>
     route.geometry && !hiddenIds.has(route.vehicle_id) && (!onlySelectedRoute || !routeId || route.vehicle_id === routeId) ? [{

@@ -138,3 +138,17 @@
     min-block-size: 2.25rem;
   }
 }
+
+.planning-map-tooltip .maplibregl-popup-content div, .planning-map-card .maplibregl-popup-content div { display: grid; gap: .125rem; }
+.planning-map-tooltip .maplibregl-popup-content span, .planning-map-card .maplibregl-popup-content span { color: var(--color-secondary); }
+.planning-map-card { pointer-events: none; }
+.planning-map-card .maplibregl-popup-content {
+  padding: .5rem .75rem;
+  border: 1px solid var(--color-control);
+  border-radius: .375rem;
+  background: var(--color-base);
+  box-shadow: 0 4px 12px rgba(24, 40, 33, .14);
+  color: var(--color-ink);
+  font: .8125rem / 1.125rem var(--font-sans);
+}
+.planning-map-card .maplibregl-popup-content strong { font-weight: 600; }
