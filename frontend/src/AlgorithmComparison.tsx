@@ -35,7 +35,7 @@ function reasonText(comparison: RunComparison, candidate: RunRecord) {
   if (comparison.reason === "constraint_regime_changed") {
     const capacityOnly = [comparison.baseline, candidate].some((run) => run.request.algorithm === "cvrp");
     return capacityOnly ?
-      "Kıyas dışı: CVRP zaman aralıklarını uygulamayan farklı bir kısıt rejimidir, mesafe ve süre farkı eşdeğer değildir." :
+      "Kıyas dışı: Bu yöntem teslim saatlerini dikkate almadığı için mesafe ve süre farkı adil bir karşılaştırma olmaz." :
       comparisonReasonNames.constraint_regime_changed;
   }
   return (comparison.reason && comparisonReasonNames[comparison.reason]) || "Eşdeğerlik doğrulanamadı.";
@@ -109,7 +109,7 @@ export function AlgorithmComparison({ runs, revision, config, canRun, submitting
 
   type Row = { label: string; cell: (run: RunRecord, isBaseline: boolean, comparison?: RunComparison) => ReactNode };
   const rows: Row[] = [
-    { label: "Çözüm niteliği", cell: (run) => qualityLabel(run.result) ?? "Veri yok" },
+    { label: "Plan niteliği", cell: (run) => qualityLabel(run.result) ?? "Veri yok" },
     { label: "Kısıt rejimi", cell: (run) => run.result?.constraint_regime ? regimeNames[run.result.constraint_regime] : "Veri yok" },
     { label: "Hedef", cell: (run) => run.result ? appliedObjective(run.result, run) : "Veri yok" },
     { label: "Atanan / talep", cell: ({ result }) => result ? `${number.format(result.assigned_ids.length)}/${number.format(result.requested_ids.length)}` : "Veri yok" },
@@ -157,7 +157,7 @@ export function AlgorithmComparison({ runs, revision, config, canRun, submitting
                 {bundleLabel} yöntemleri kayıtlı ayarlarla sırayla gönderilir
                 ({number.format(config.time_limit_seconds)} sn sınır, {config.vehicle_ids ? `${config.vehicle_ids.length} seçili araç` : "tüm araçlar"}
                 {config.fuel_l_per_100_km != null ? ", yakıt tahmini açık" : ", yakıt tahmini kapalı"}).
-                CVRP farklı kısıt rejimi olduğu için pakete girmez, Optimizasyon ayarlarından ayrıca çalıştırılabilir.
+                “Yalnız yük sınırı” teslim saatlerini dikkate almadığı için bu karşılaştırmaya girmez. Optimizasyon ayarlarından ayrıca çalıştırılabilir.
               </p>
             </div>
             <div className="run-bundle__actions">
@@ -198,7 +198,7 @@ export function AlgorithmComparison({ runs, revision, config, canRun, submitting
             {hasError && <button className="small-action" type="button" onClick={() => setRetry((value) => value + 1)}>Karşılaştırmayı yeniden dene</button>}
             {missing.length > 0 && <p className="planning-dialog__hint">Bu revizyon ve gün için çalışma yok: {missing.map((algorithm) => algorithmNames[algorithm]).join(", ")}.</p>}
             <p className="planning-dialog__hint">Tahmini maliyet ölçülmüş tüketime değil, planlanan yol mesafesine ve girilen yakıt varsayımına dayanır.
-              Çözüm niteliği, bir yöntemin optimum olduğunu değil kanıtın türünü gösterir.</p>
+              Plan niteliği, planın en iyisi olduğunu değil hangi güvenceyle bulunduğunu gösterir.</p>
           </>}
         </> : <RecordedBenchmark />}
       </div>
@@ -259,8 +259,8 @@ function RecordedBenchmark() {
         </table>
       </div>
       <p className="planning-dialog__hint">
-        Her satırda bağımsız denetleyici 0 kısıt ihlali saydı. OR-Tools sonuçları “uygun çözüm” olarak kaydedildi, optimum kanıtı yok.
-        CVRP zaman aralıklarını uygulamadığından plan süresi daha kısa görünür ve sıralıyla karşılaştırılmaz.
+        Her satırda bağımsız denetleyici 0 kısıt ihlali saydı. Akıllı plan sonuçları kurallara uyuyor, en iyisi olduğu kanıtlanmadı.
+        “Yalnız yük sınırı” teslim saatlerini dikkate almadığından plan süresi daha kısa görünür ve karşılaştırılmaz.
         Atanamayan teslimatların hepsi yol ağında erişilemez olarak kaydedildi. Saha süresi veya trafik içermez.
       </p>
     </section>

@@ -119,7 +119,7 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       await dialog.getByRole("button", { name: "Ayarları kaydet" }).click();
       await expect(dialog).toHaveCount(0);
       await expect(liveRegion.filter({ hasText: "Optimizasyon ayarları kaydedildi." })).toHaveCount(1);
-      await expect(page.locator(".scope-algorithm")).toContainText("Sonraki çalışma: Zaman aralıklı (CVRPTW) · 5/5 araç");
+      await expect(page.locator(".scope-algorithm")).toContainText("Sonraki plan yöntemi: Akıllı plan · 5/5 araç");
       const stored = JSON.parse(await page.evaluate(() => localStorage.getItem("georoute-run-config") ?? "null"));
       expect(stored).toMatchObject({ algorithm: "vrptw", objective: "distance", time_limit_seconds: 5,
         fuel_l_per_100_km: 12, fuel_price_try_per_l: 45, vehicle_ids: null });
@@ -130,7 +130,7 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       expect(started.body).toMatchObject({ revision: workspace.revision, algorithm: "vrptw", objective: "distance",
         time_limit_seconds: 5, fuel_l_per_100_km: 12, fuel_price_try_per_l: 45, vehicle_ids: null });
       expect(started.record.result?.validation?.passed).toBe(true);
-      await expect(liveRegion.filter({ hasText: "Çalışma tamamlandı: Zaman aralıklı (CVRPTW)." })).toHaveCount(1);
+      await expect(liveRegion.filter({ hasText: "Çalışma tamamlandı: Akıllı plan." })).toHaveCount(1);
       return started;
     });
     expect(body).toBeTruthy();
@@ -183,7 +183,7 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       const summary = page.getByRole("complementary", { name: "Çalışma özeti" });
       expect(result.solution_quality).toBe("feasible");
       await expect(summary).toContainText("Uygun çözüm");
-      await expect(summary).toContainText("optimum kanıtı yok");
+      await expect(summary).toContainText("en iyisi olduğu kanıtlanmadı");
       await expect(summary).toContainText(/Geçti, \d+ kontrol/);
       await expect(summary.getByRole("heading", { name: /Yakıt/ }).getByText("Tahmini")).toBeVisible();
       await expect(summary).toContainText("12 L/100 km · 45 TL/L");
@@ -251,7 +251,7 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
 
     await test.step("11. Table shows sequential / nearest / CVRPTW with comparability text", async () => {
       const table = dialog.getByRole("table", { name: /Yöntemlerin en son çalışmaları/ });
-      for (const name of ["Sıralı", "En yakın komşu", "Zaman aralıklı (CVRPTW)"]) {
+      for (const name of ["Hızlı taslak", "En yakın durak", "Akıllı plan"]) {
         await expect(table.getByRole("columnheader", { name: new RegExp(name.replace(/[()]/g, "\\$&")) })).toBeVisible();
       }
       await expect(table.getByRole("row", { name: /Fark durumu/ })).toContainText("Temel");
@@ -273,7 +273,7 @@ test.describe("LIVE integration · DEMO stack (no plan-data mutation)", () => {
       const newest = bundle[bundle.length - 1];
       await page.reload();
       await mapReady(page);
-      await expect(page.locator(".scope-algorithm")).toContainText("Sonraki çalışma: Zaman aralıklı (CVRPTW) · 5/5 araç");
+      await expect(page.locator(".scope-algorithm")).toContainText("Sonraki plan yöntemi: Akıllı plan · 5/5 araç");
       await expect(page.getByRole("combobox", { name: "Rota sonucu", exact: true })).toHaveValue(newest);
       await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
       await expect(dialog.getByRole("radio", { name: /CVRPTW/ })).toBeChecked();
@@ -430,7 +430,7 @@ test.describe("LIVE integration · QA stack (mutating, disposable data)", () => 
     await mapReady(page);
 
     await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
-    await dialog.getByRole("radio", { name: /En yakın komşu/ }).check();
+    await dialog.getByRole("radio", { name: /En yakın durak/ }).check();
     await dialog.getByRole("button", { name: "Seçimi temizle" }).click();
     await expect(dialog).toContainText("Araç seçilmedi.");
     for (const vehicle of chosen) await dialog.getByRole("checkbox", { name: new RegExp(`${vehicle.id}\\) çalışmaya dahil`) }).check();

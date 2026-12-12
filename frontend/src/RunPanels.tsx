@@ -74,7 +74,7 @@ function ComparisonValues({ baseline, candidate, comparison }: {
     return value == null ? "Girilmedi" : <>{tryFormat.format(value)} <span className="run-estimate-tag">Tahmini</span></>;
   };
   const rows: MetricRow[] = [
-    { label: "Çözüm niteliği", measure: ({ result }) => qualityLabel(result) ?? "Veri yok", plain: true },
+    { label: "Plan niteliği", measure: ({ result }) => qualityLabel(result) ?? "Veri yok", plain: true },
     { label: "Hedef", measure: (run) => run.result ? appliedObjective(run.result, run) : "Veri yok", plain: true },
     { label: "Talep edilen", measure: ({ result }) => raw(result?.requested_ids.length),
       delta: countDelta(candidateResult?.requested_ids.length, baseResult?.requested_ids.length) },

@@ -296,7 +296,7 @@ test("one Karşılaştır entry opens both comparisons and the old entry is gone
   expect(await dialog.locator("[role=status], [role=alert]").count()).toBeGreaterThanOrEqual(2);
 });
 
-test("the route inspector keeps the line pattern as a second encoding next to the colour", async ({ page }) => {
+test("route lines are solid; colour, chip and numbered stops identify a route", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockPlan(page);
   await page.goto("/");
@@ -304,7 +304,7 @@ test("the route inspector keeps the line pattern as a second encoding next to th
   const dashes = await page.locator(".queue-panel .route-swatch line").evaluateAll((lines) => lines.map((line) => line.getAttribute("stroke-dasharray")));
   expect(dashes).toHaveLength(2);
   expect(dashes[0]).toBeNull();
-  expect(dashes[1]).not.toBeNull();
+  expect(dashes[1]).toBeNull();
 });
 
 test("API errors show a dash and Veri yok instead of zero counts", async ({ page }) => {

@@ -177,18 +177,18 @@ export interface RunComparison {
 }
 
 export const algorithmNames: Record<RunAlgorithm, string> = {
-  sequential: "Sıralı",
-  nearest: "En yakın komşu",
-  cvrp: "Kapasite kısıtlı (CVRP)",
-  vrptw: "Zaman aralıklı (CVRPTW)",
+  sequential: "Hızlı taslak",
+  nearest: "En yakın durak",
+  cvrp: "Yalnız yük sınırı",
+  vrptw: "Akıllı plan",
 };
 
 export const algorithmDescriptions: Record<RunAlgorithm, string> = {
-  sequential: "Referans taban çizgisi. Teslimatları liste sırasıyla araçlara dizer, yolu kısaltmaya çalışmaz. Kapasite ve zaman aralıklarına uyar.",
-  nearest: "Açgözlü sezgisel. Her adımda uygun en yakın teslimatı seçer. Hızlıdır, en iyi sonucu garanti etmez. Kapasite ve zaman aralıklarına uyar.",
-  cvrp: "OR-Tools çözücüsü. Yalnız araç kapasitesini uygular, teslimat zaman aralıkları yok sayılır.",
-  vrptw: "OR-Tools çözücüsü. Araç kapasitesini, teslimat zaman aralıklarını ve araç çalışma sınırlarını birlikte uygular.",
-};
+  sequential: "Teslimatları listedeki sırayla araçlara dağıtır, yolu kısaltmaya çalışmaz. Diğer yöntemleri kıyaslamak için başlangıç noktasıdır.",
+  nearest: "Her araç bir sonraki durak olarak en yakın uygun teslimata gider. Anında sonuç verir ama en kısa yolu garanti etmez.",
+  cvrp: "Araçların taşıyabileceği yükü dikkate alarak en kısa rotaları arar. Müşterilerin teslim saatlerini dikkate almaz.",
+  vrptw: "Önerilen yöntem. Araç yükünü, müşterilerin teslim saatlerini ve sürücülerin çalışma süresini birlikte gözeterek en kısa rotaları arar.",
+}
 
 export const objectiveNames: Record<RunObjective, string> = {
   distance: "En kısa mesafe",
@@ -197,16 +197,16 @@ export const objectiveNames: Record<RunObjective, string> = {
 
 /** What the objective does for each method (see backend optimization.py: sequential never reads it). */
 export const objectiveEffect: Record<RunAlgorithm, string> = {
-  sequential: "Sıralı yöntem liste sırasını izler. Hedef uygulanmaz.",
+  sequential: "Hızlı taslak liste sırasını izler, hedef uygulanmaz.",
   nearest: "Bir sonraki durak seçilen hedefe göre en yakın teslimat olur. Toplam hedef iyileştirilmez.",
   cvrp: "Çözücü seçilen hedefi azaltmaya çalışır. Süre hedefi her girdide seyahat süresini düşürmeyebilir.",
   vrptw: "Çözücü seçilen hedefi azaltmaya çalışır. Süre hedefi her girdide seyahat süresini düşürmeyebilir.",
 };
 
 export const solutionQualityNames: Record<SolutionQuality, string> = {
-  heuristic: "Sezgisel çözüm",
-  feasible: "Uygun çözüm (optimum kanıtı yok)",
-  proven_optimal: "Kanıtlanmış optimum",
+  heuristic: "Hızlı yöntem sonucu",
+  feasible: "Kurallara uyan plan (en iyisi olduğu kanıtlanmadı)",
+  proven_optimal: "En iyi plan (kanıtlandı)",
   none: "Çözüm yok",
 };
 
@@ -314,15 +314,15 @@ export function formatLitres(value: number | null | undefined) {
 /** Plain-language solver outcome. The raw solver code stays available as a secondary hint (title / detail). */
 export const solverStatusNames: Record<string, string> = {
   ROUTING_SUCCESS: "Çözüm bulundu",
-  ROUTING_OPTIMAL: "Çözüm bulundu, optimum kanıtlandı",
+  ROUTING_OPTIMAL: "Çözüm bulundu, en iyisi olduğu kanıtlandı",
   ROUTING_PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED: "Çözüm bulundu, arama süre sınırında durdu",
   ROUTING_FAIL: "Çözüm bulunamadı",
   ROUTING_FAIL_TIMEOUT: "Süre doldu, çözüm bulunamadı",
   ROUTING_INFEASIBLE: "Kısıtlara uygun çözüm yok",
   ROUTING_INVALID: "Çözücü girdiyi geçersiz buldu",
   ROUTING_NOT_SOLVED: "Çözücü çalıştırılmadı",
-  HEURISTIC_COMPLETE: "Sezgisel yöntem tüm teslimatları yerleştirdi",
-  HEURISTIC_PARTIAL: "Sezgisel yöntem bazı teslimatları yerleştiremedi",
+  HEURISTIC_COMPLETE: "Hızlı yöntem tüm teslimatları yerleştirdi",
+  HEURISTIC_PARTIAL: "Hızlı yöntem bazı teslimatları yerleştiremedi",
 };
 
 export function solverStatusName(status: string | null | undefined) {
@@ -373,7 +373,8 @@ export function routeColor(index: number) {
  * Line pattern per route slot, in line widths (empty = solid). Colour is never the only route encoding:
  * the map line, the route list sample and the inspector use the same pattern, next to the route chip.
  */
-const routeDashes: readonly (readonly number[])[] = [[], [3, 2], [0.7, 2], [5, 2, 0.7, 2], [8, 3], [0.7, 1, 0.7, 1, 5, 2]];
+// Solid lines for every route (owner feedback 12.12): colour plus the R1… chips and numbered stops identify a route.
+const routeDashes: readonly (readonly number[])[] = [[], [], [], [], [], []];
 export const routeSlotCount = routeDashes.length;
 
 export function routeDash(index: number) {

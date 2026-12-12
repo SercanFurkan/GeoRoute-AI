@@ -83,10 +83,6 @@ function RovingList({ label, children }: { label: string; children: ReactNode })
     onKeyDown={move} onFocus={track}>{children}</ul>;
 }
 
-// Plain-language run names: sequence number, method in everyday words, outcome and time. No ids or solver jargon.
-const plainMethod: Record<string, string> = {
-  sequential: "Liste sırasıyla", nearest: "En yakın durak", cvrp: "Yalnız kapasite", vrptw: "Kapasite ve saat aralığı",
-};
 const runClock = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export function App() {
@@ -194,14 +190,20 @@ export function App() {
   }, [load]);
 
   const points = useMemo<MapPoint[]>(() => {
-    const orders = new Map(selectedRoute?.stops.map((stop, index) => [stop.delivery_id, index + 1]));
+    // Every assigned stop shows its order number in its route colour, so each route reads as one coloured sequence.
+    const shown = showRoadResults ? routeList ?? [] : selectedRoute ? [selectedRoute] : [];
+    const orders = new Map(shown.flatMap((route) => route.stops.map((stop, index) => [stop.delivery_id, index + 1] as const)));
+    const colors = new Map(shown.flatMap((route) => {
+      const index = routeList?.indexOf(route) ?? selectedRouteIndex;
+      return route.stops.map((stop) => [stop.delivery_id, routeColor(index)] as const);
+    }));
     // Which route each assigned delivery belongs to in the displayed result (lets the map dim and fit by stops).
     const owners = new Map<string, string>(showRoadResults ?
       (routeList ?? []).flatMap((route) => route.stops.map((stop) => [stop.delivery_id, route.vehicle_id] as const)) : []);
     return [
       ...(visibleLocations?.deliveries ?? data.deliveries).map((item) => ({
         ...item, kind: "delivery" as const, order: orders.get(item.id),
-        routeColor: selectedRouteIndex >= 0 ? routeColor(selectedRouteIndex) : undefined,
+        routeColor: colors.get(item.id),
         unassigned: showRoadResults && unassignedIds.has(item.id),
         routeId: owners.get(item.id),
       })),
@@ -270,7 +272,7 @@ export function App() {
       `${item.result.assigned_ids.length}/${item.result.requested_ids.length} atandı · ${formatDistance(item.result.total_distance_m)}` :
       runStatusNames[item.status];
     const latest = item.id === history.runs[0]?.id ? " · en yeni" : "";
-    return `Sonuç ${runNumbers.get(item.id)} · ${plainMethod[item.request.algorithm] ?? algorithmNames[item.request.algorithm]} · ${outcome} · ${runClock.format(new Date(item.created_at))}${latest}`;
+    return `Sonuç ${runNumbers.get(item.id)} · ${algorithmNames[item.request.algorithm]} · ${outcome} · ${runClock.format(new Date(item.created_at))}${latest}`;
   };
 
   function changeSection(next: Section) {
@@ -642,7 +644,7 @@ export function App() {
               aria-label={`${result.unassigned.length} atanamayan teslimatı listede aç`} onClick={openUnassigned}>
               <span aria-hidden="true">◆ </span>{result.unassigned.length} atanamayan</button>}
           </span>
-          {section === "planning" && workspace && <span className="scope-algorithm">Sonraki çalışma: {algorithmNames[history.config.algorithm]}
+          {section === "planning" && workspace && <span className="scope-algorithm">Sonraki plan yöntemi: {algorithmNames[history.config.algorithm]}
             {data.vehicles.length > 0 && ` · ${number.format(selectedVehicleCount)}/${number.format(data.vehicles.length)} araç`} · Hizmet günü {dateLabel(history.config.service_date)}</span>}
           {section === "planning" && (history.droppedVehicleIds.length > 0 || history.selectionReset) && <span className="scope-warning">
             Kayıtlı araç seçiminde planda olmayan araç var, Optimizasyon ayarlarını kontrol edin.</span>}

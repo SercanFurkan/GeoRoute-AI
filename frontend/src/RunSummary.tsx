@@ -101,7 +101,7 @@ function RunSummaryBody({ run, result, onShowUnassigned }: { run: RunRecord; res
           <h3>Çözüm</h3>
           <dl>
             <Fact label="Sonuç">{resultStatusNames[result.status] ?? result.status}</Fact>
-            <Fact label="Çözüm niteliği">{quality ?? "Veri yok"}</Fact>
+            <Fact label="Plan niteliği">{quality ?? "Veri yok"}</Fact>
             <Fact label="Çözücü durumu"><span title={result.solver_status ? `Çözücü kodu: ${result.solver_status}` : undefined}>{solverStatusName(result.solver_status)}</span></Fact>
             <Fact label="Hedef">{appliedObjective(result, run)}</Fact>
             <Fact label="Çalışma süresi">

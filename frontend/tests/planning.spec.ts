@@ -120,7 +120,7 @@ test("shows the run summary with solution quality, estimate labels, validation a
   await mockPlan(page, () => [richRun("aaaaaaaa-0000-4000-8000-000000000001", "vrptw")]);
   await page.goto("/");
   const stateLine = page.locator(".run-state");
-  await expect(stateLine).toContainText("Uygun çözüm (optimum kanıtı yok)");
+  await expect(stateLine).toContainText("Kurallara uyan plan (en iyisi olduğu kanıtlanmadı)");
   await expect(stateLine).toContainText("Kısıt denetimi: geçti, 3 kontrol");
   await expect(stateLine).toContainText("2/3 teslimat atandı, 1 atanamayan teslimat");
   const toggle = page.getByRole("button", { name: "Çalışma özeti" });
@@ -130,7 +130,7 @@ test("shows the run summary with solution quality, estimate labels, validation a
   const summary = page.getByRole("complementary", { name: "Çalışma özeti" });
   await expect(summary).toBeVisible();
   await expect(summary.getByRole("heading", { name: "Çalışma özeti" })).toBeFocused();
-  await expect(summary).toContainText("Uygun çözüm (optimum kanıtı yok)");
+  await expect(summary).toContainText("Kurallara uyan plan (en iyisi olduğu kanıtlanmadı)");
   await expect(summary).toContainText("Çözüm bulundu");
   await expect(summary).toContainText("Çözücü kodu");
   await expect(summary).toContainText("54,00 TL");
@@ -177,13 +177,13 @@ test("names the settings consistently, validates vehicle selection and saves it"
   await page.getByRole("button", { name: "Optimizasyon ayarları" }).click();
   const dialog = page.getByRole("dialog", { name: "Optimizasyon ayarları" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("radio", { name: /Sıralı/ })).toBeVisible();
-  await expect(dialog.getByText("Referans taban çizgisi")).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: /Hızlı taslak/ })).toBeVisible();
+  await expect(dialog.getByText(/Diğer yöntemleri kıyaslamak/)).toBeVisible();
   const precheck = dialog.locator(".run-precheck");
   await expect(precheck).toContainText("3/3 araç");
   await expect(precheck).toContainText("Kapasite 30 birim");
   await expect(precheck).toContainText("Talep 6 birim");
-  await dialog.getByRole("radio", { name: /Sıralı/ }).check();
+  await dialog.getByRole("radio", { name: /Hızlı taslak/ }).check();
   await expect(dialog.getByLabel("Hedef")).toBeDisabled();
   await dialog.getByRole("button", { name: "Seçimi temizle" }).click();
   await expect(precheck).toContainText("0/3 araç");
@@ -313,8 +313,8 @@ test("shows the recorded measurement as a labelled read-only section", async ({ 
   await expect(dialog).toContainText("16.02.2024");
   await expect(dialog).toContainText("Apple M2");
   await expect(dialog.getByRole("rowheader", { name: /500 teslimat/ })).toBeVisible();
-  await expect(dialog.getByRole("row", { name: /Zaman aralıklı \(CVRPTW\).*573,1 km/ })).toBeVisible();
-  await expect(dialog.getByRole("row", { name: /Kapasite kısıtlı \(CVRP\).*Kıyas dışı/ }).first()).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /Akıllı plan.*573,1 km/ })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /Yalnız yük sınırı.*Kıyas dışı/ }).first()).toBeVisible();
 });
 
 test("skip link moves focus to the workspace", async ({ page }) => {

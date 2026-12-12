@@ -194,7 +194,7 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
               <input type="number" inputMode="numeric" min={1} max={60} step={1} required
                 defaultValue={config.time_limit_seconds} {...fieldAttributes("time_limit_seconds")} />
               <p id={`${formId}-limit-hint`} className="planning-dialog__hint">
-                {sequential || algorithm === "nearest" ? "Bu yöntem anında çalışır, sınır uygulanmaz." : "OR-Tools aramasına verilen en uzun süre."}
+                {sequential || algorithm === "nearest" ? "Bu yöntem anında çalışır, sınır uygulanmaz." : "Daha iyi rota aramak için ayrılan en uzun süre. Çoğu plan birkaç saniyede biter."}
               </p>
               {fieldError("time_limit_seconds")}
             </div>
