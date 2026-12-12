@@ -40,7 +40,8 @@ Döngü sonrası lider düzeltmeleri (puanlanmadı): R1 telefonda "Çalışma ay
 2. Gerçek ekran okuyucu (VoiceOver) örneklemesi hiç yapılmadı; Erişilebilirlik 8 için şart.
 3. P2: kuzeybatı kümesinde durak numaraları 13/17/18 atanamayan elmaslarla çakışıyor (`rota-1440`); 1440/1920 yan panelde Konum iki satıra kırılıyor; telefon genişletilmiş kapsamda "Revizyon" ortalanmış görünüyor.
 4. P01/P04/P06 inceleyici tarafından salt okunur sınırda kısmi: içe aktarma onayı, karma dosya ve bağımsız sağlayıcı hataları yalnız ekip testleriyle kanıtlı.
-5. Yeniden puanlama (döngü 3 sonrası lider düzeltmeleri dahil) — AGENTS.md'ye göre döngü sınırı doldu; sahip karar verirse tek doğrulama turu.
+5. **Sahip geri bildirimi (12.12):** rota çizgilerindeki kesikli/noktalı desen (R2–R4) ve ortak yolda üst üste binen çizgilerin çizgili görünümü garip bulunuyor. Desen, inceleyicinin renk körlüğü/gri ton bulgusu için eklendi (`MapWorkspace.tsx` line-dasharray). Öneri: varsayılan düz çizgi + beyaz kılıf + ortak koridorda `line-offset`, desen yalnız Katmanlar içinde "Desenli rota çizgileri" seçeneğiyle; rota çipleri renksiz kimliği taşımaya devam eder.
+6. Yeniden puanlama (döngü 3 sonrası lider düzeltmeleri dahil) — AGENTS.md'ye göre döngü sınırı doldu; sahip karar verirse tek doğrulama turu.
 
 ## Çalıştırma
 
