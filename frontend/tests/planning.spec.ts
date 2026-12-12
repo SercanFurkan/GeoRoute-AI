@@ -133,7 +133,7 @@ test("shows the run summary with solution quality, estimate labels, validation a
   await expect(summary.getByText("Tahmini", { exact: true }).first()).toBeVisible();
   await expect(summary).toContainText("Ölçülmedi");
   await expect(summary).toContainText("Geçti, 3 kontrol");
-  await expect(summary).toContainText("Kullanılmadı");
+  await expect(summary).toContainText("Trafik yöntemi belirtilmedi");
   await summary.getByRole("button", { name: /1 atanamayan teslimatı listele/ }).click();
   await expect(page.getByRole("heading", { name: "Atanmayan teslimatlar" })).toBeFocused();
   const map = await page.locator(".planning-map-canvas canvas").boundingBox();
@@ -172,7 +172,7 @@ test("names the settings consistently, validates vehicle selection and saves it"
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("radio", { name: /Sıralı/ })).toBeVisible();
   await expect(dialog.getByText("Referans taban çizgisi")).toBeVisible();
-  const precheck = dialog.getByRole("status").filter({ hasText: "Ön kontrol" });
+  const precheck = dialog.locator(".run-precheck");
   await expect(precheck).toContainText("3/3 araç");
   await expect(precheck).toContainText("Kapasite 30 birim");
   await expect(precheck).toContainText("Talep 6 birim");

@@ -84,13 +84,14 @@ export function AlgorithmComparisonDialog({ runs, revision, config, canRun, subm
   const candidates = present.filter((algorithm) => algorithm !== baselineAlgorithm).map((algorithm) => latest[algorithm]!);
   const pairKey = baseline ? candidates.map((run) => `${run.id}/${baseline.id}`).join(",") : "";
 
+  const baselineRunId = baseline?.id;
   useEffect(() => {
-    if (!baseline || !pairKey) return;
+    if (!baselineRunId || !pairKey) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
     for (const pair of pairKey.split(",")) {
       const [candidateId] = pair.split("/");
-      void getRunComparison(candidateId, baseline.id, signal).then(
+      void getRunComparison(candidateId, baselineRunId, signal).then(
         (data) => { if (!controller.signal.aborted) setResponses((previous) => ({ ...previous, [pair]: { data } })); },
         (failure: unknown) => {
           if (!controller.signal.aborted) {
@@ -100,12 +101,12 @@ export function AlgorithmComparisonDialog({ runs, revision, config, canRun, subm
       );
     }
     return () => controller.abort();
-  }, [baseline, pairKey, retry]);
+  }, [baselineRunId, pairKey, retry]);
 
   const bundleLabel = comparisonBundle.map((algorithm) => algorithmNames[algorithm]).join(", ");
   const status = batch ? `Gönderiliyor ${batch.sent + 1}/${batch.total}: ${batch.current ? algorithmNames[batch.current] : ""}` :
     pending ? `${algorithmNames[pending.request.algorithm]} ${pending.status === "queued" ? "sırada" : "hesaplanıyor"}…` : "";
-  const hasError = Object.values(responses).some((response) => response.error);
+  const hasError = pairKey !== "" && pairKey.split(",").some((pair) => responses[pair]?.error);
 
   type Row = { label: string; cell: (run: RunRecord, isBaseline: boolean, comparison?: RunComparison) => ReactNode };
   const rows: Row[] = [

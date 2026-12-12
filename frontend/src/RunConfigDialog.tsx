@@ -258,15 +258,17 @@ export function RunConfigDialog({ config, workspace, droppedVehicleIds = [], sel
           </fieldset>
         </fieldset>
       </form>
-      <div className="run-precheck" role="status" data-warning={exceeds || precheck.chosen === 0}>
+      <div className="run-precheck" data-warning={exceeds || precheck.chosen === 0}>
         <strong>Ön kontrol</strong>
         <span>{number.format(precheck.chosen)}/{number.format(vehicles.length)} araç</span>
         <span>Kapasite {number.format(precheck.capacity)} birim</span>
         <span>Talep {number.format(precheck.demand)} birim</span>
         <span>{number.format(deliveries.length)} teslimat</span>
-        {precheck.chosen === 0 && vehicles.length > 0 && <span className="run-precheck__warning">Araç seçilmedi.</span>}
-        {exceeds && <span className="run-precheck__warning">Toplam talep seçili araç kapasitesini aşıyor. Bazı teslimatlar atanamaz.</span>}
-        {deliveries.length === 0 && <span className="run-precheck__warning">Teslimat yok.</span>}
+        <span role="status" className="run-precheck__alerts">
+          {precheck.chosen === 0 && vehicles.length > 0 && <span className="run-precheck__warning">Araç seçilmedi.</span>}
+          {exceeds && <span className="run-precheck__warning">Toplam talep seçili araç kapasitesini aşıyor. Bazı teslimatlar atanamaz.</span>}
+          {deliveries.length === 0 && <span className="run-precheck__warning">Teslimat yok.</span>}
+        </span>
       </div>
       <footer className="planning-dialog__footer">
         <button type="button" onClick={close} disabled={busy}>Vazgeç</button>

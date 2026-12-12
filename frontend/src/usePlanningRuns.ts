@@ -74,6 +74,19 @@ export interface BatchProgress {
   current: RunAlgorithm | null;
 }
 
+// Keep unchanged records by identity so polling does not rebuild results, maps and comparisons every tick,
+// and keep records the client already knows (for example a just-submitted run) until the server lists them.
+function mergeRuns(previous: RunRecord[], records: RunRecord[]) {
+  const known = new Map(previous.map((record) => [record.id, record]));
+  const listed = new Set(records.map((record) => record.id));
+  const merged = records.map((record) => {
+    const old = known.get(record.id);
+    return old && old.status === record.status && (old.status === "completed" || old.status === "failed") ? old : record;
+  });
+  const extra = previous.filter((record) => !listed.has(record.id) && (record.status === "queued" || record.status === "running"));
+  return extra.length ? [...extra, ...merged] : merged;
+}
+
 // defaultServiceDate is the demo day while the plan contains synthetic data. A saved user choice always wins.
 // knownVehicleIds are the ids in the loaded workspace (null while loading): saved vehicle ids outside it are
 // dropped, and `droppedVehicleIds` / `selectionReset` let the UI say so.
@@ -110,7 +123,7 @@ export function usePlanningRuns(defaultServiceDate?: string, knownVehicleIds?: r
     queueMicrotask(() => {
       if (controller.signal.aborted) return;
       void request<RunRecord[]>("/runs", { signal: controller.signal }).then((records) => {
-        if (!controller.signal.aborted) setRuns(records);
+        if (!controller.signal.aborted) setRuns((previous) => mergeRuns(previous, records));
       }).catch(() => {});
     });
     return () => controller.abort();
@@ -125,7 +138,7 @@ export function usePlanningRuns(defaultServiceDate?: string, knownVehicleIds?: r
       try {
         const records = await request<RunRecord[]>("/runs", { signal: controller.signal });
         if (controller.signal.aborted) return;
-        setRuns(records);
+        setRuns((previous) => mergeRuns(previous, records));
         setError("");
         const waiting = records.find((record) => record.id === waitingId);
         if (waiting?.status === "completed") {

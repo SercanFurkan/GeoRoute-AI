@@ -321,3 +321,4 @@
 /* A column of fixed-size blocks: scroll regions inside must not be squeezed by the dialog height. */
 .planning-dialog__content.run-algorithms-body { display: flex; flex-direction: column; gap: var(--dialog-space-04); }
 .run-algorithms-body > * { flex: none; }
+.run-precheck__alerts { display: contents; }

@@ -909,7 +909,10 @@ export function MapWorkspace({
     if (!map || mapState !== "available" || !fitRequest || appliedFit.current === fitRequest.serial) return;
     const ids = new Set(fitRequest.routeIds);
     map.resize();
-    if (moveCamera(map, fitBounds(routes.filter((route) => ids.has(route.id)), ids, points))) {
+    const matching = routes.filter((route) => ids.has(route.id));
+    // Wait only while the requested routes are still arriving; otherwise drop the request so it cannot move
+    // the camera later without user action (for example after switching runs).
+    if (moveCamera(map, fitBounds(matching, ids, points)) || matching.length === 0 && routes.length > 0) {
       appliedFit.current = fitRequest.serial;
     }
   }, [fitRequest, mapState, routes, points]);

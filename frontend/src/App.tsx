@@ -196,7 +196,12 @@ export function App() {
   const skippedVehicles = routeList && sameRevision && requestedVehicles ?
     data.vehicles.filter((vehicle) => !requestedVehicles.includes(vehicle.id)) : [];
   const selectedVehicleCount = history.config.vehicle_ids?.length ?? data.vehicles.length;
-  const retryFailure = () => { if (history.failure) void history.submit(data.revision, configFromRecord(history.failure)); };
+  const retryFailure = () => {
+    if (!history.failure) return;
+    const config = configFromRecord(history.failure);
+    const known = config.vehicle_ids?.filter((id) => data.vehicles.some((vehicle) => vehicle.id === id));
+    void history.submit(data.revision, { ...config, vehicle_ids: known?.length ? known : null });
+  };
   const completedCount = history.runs.filter((entry) => entry.status === "completed").length;
 
   function changeSection(next: Section) {

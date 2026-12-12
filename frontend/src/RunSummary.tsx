@@ -137,7 +137,7 @@ function RunSummaryBody({ run, result, onShowUnassigned }: { run: RunRecord; res
               {source ? `${source.provider.toUpperCase()} / ${source.profile} · ${dateLabel(source.data_date)}` :
                 run.data_date ? dateLabel(run.data_date) : "Veri yok"}
             </Fact>
-            <Fact label="Trafik">{source?.traffic === "none" || !source ? "Kullanılmadı" : source.traffic}</Fact>
+            <Fact label="Trafik">{!source ? "Trafik yöntemi belirtilmedi" : source.traffic === "none" ? "Kullanılmadı" : source.traffic}</Fact>
             <Fact label="Hizmet günü">{dateLabel(run.request.service_date)} · Europe/Istanbul</Fact>
             <Fact label="Plan revizyonu">{run.revision}</Fact>
           </dl>
