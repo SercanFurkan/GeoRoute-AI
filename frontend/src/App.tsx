@@ -32,7 +32,6 @@ const label = {
 };
 const empty: Workspace = { revision: 0, deliveries: [], vehicles: [], depots: [] };
 const sections: [Section, string][] = [["planning", "Planlama"], ["deliveries", "Teslimatlar"], ["vehicles", "Araçlar"], ["depots", "Depolar"]];
-const runDate = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
 
 const listIds = (items: readonly { id: string }[]) =>
   items.length > 12 ? `${items.slice(0, 12).map((item) => item.id).join(", ")} ve ${items.length - 12} araç daha` : items.map((item) => item.id).join(", ");
